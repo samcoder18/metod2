@@ -1,14 +1,24 @@
+import secrets
 from datetime import date, datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core import notifications
+from app.core.ratelimit import booking_limiter
 from app.core.slots import ACTIVE_STATUSES, as_utc, compute_slots
 from app.db import get_db
-from app.models import Booking, Master, Service, TimeOff, WorkingHours
-from app.schemas.public import PublicMasterOut, PublicServiceOut, SlotsOut
+from app.models import Booking, Client, Master, Service, TimeOff, WorkingHours
+from app.schemas.public import (
+    BookingCreatedOut,
+    BookingIn,
+    PublicMasterOut,
+    PublicServiceOut,
+    SlotsOut,
+)
 
 router = APIRouter(prefix="/public")
 
@@ -92,3 +102,64 @@ def read_slots(slug: str, date: date, service_id: int, db: Session = Depends(get
     if service is None or service.master_id != master.id:
         raise HTTPException(404, "service_not_found")
     return SlotsOut(date=date, slots=available_slots(db, master, service, date))
+
+
+def find_or_create_client(db: Session, master: Master, name: str, phone: str,
+                          consent_at: datetime | None) -> Client:
+    client = db.scalar(
+        select(Client).where(Client.master_id == master.id, Client.phone == phone)
+    )
+    if client is None:
+        client = Client(master_id=master.id, name=name, phone=phone, consents=[])
+        db.add(client)
+        db.flush()
+    if consent_at is not None:
+        consent = {"type": "pdn", "version": CONSENT_VERSION, "at": consent_at.isoformat()}
+        client.consents = [*client.consents, consent]  # JSON-поле: переприсваиваем целиком
+    return client
+
+
+@router.post("/{slug}/bookings", response_model=BookingCreatedOut, status_code=201)
+def create_booking(
+    slug: str, data: BookingIn, request: Request, db: Session = Depends(get_db)
+):
+    if data.website:
+        raise HTTPException(400, "spam_detected")
+    if not data.consent_pdn:
+        raise HTTPException(422, "consent_required")
+    ip = request.client.host if request.client else "unknown"
+    if not booking_limiter.check(f"ip:{ip}", limit=10, window_sec=3600):
+        raise HTTPException(429, "rate_limited")
+    if not booking_limiter.check(f"phone:{data.phone}", limit=5, window_sec=3600):
+        raise HTTPException(429, "rate_limited")
+    master = get_master_by_slug(db, slug)
+    service = db.get(Service, data.service_id)
+    if service is None or service.master_id != master.id:
+        raise HTTPException(404, "service_not_found")
+    starts_at = resolve_slot(db, master, service, data.date, data.time)
+    client = find_or_create_client(
+        db, master, data.name, data.phone, consent_at=datetime.now(timezone.utc)
+    )
+    booking = Booking(
+        master_id=master.id,
+        client_id=client.id,
+        service_id=service.id,
+        starts_at=starts_at,
+        source="self",
+        manage_token=secrets.token_urlsafe(16),
+    )
+    db.add(booking)
+    try:
+        db.commit()
+    except IntegrityError:  # гонка: частичный уникальный индекс слота (PostgreSQL)
+        db.rollback()
+        raise HTTPException(409, "slot_unavailable")
+    db.refresh(booking)
+    notifications.notify_master_new_booking(master, booking, client, service)
+    return BookingCreatedOut(
+        manage_token=booking.manage_token,
+        status=booking.status,
+        starts_at=as_utc(booking.starts_at),
+        service_name=service.name,
+        practice_name=master.practice_name,
+    )

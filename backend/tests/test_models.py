@@ -10,6 +10,8 @@ def test_create_full_graph(db):
     db.add(master)
     db.commit()
 
+    assert master.telegram_connected is False
+
     svc = Service(master_id=master.id, name="Массаж спины", duration_min=60, price_rub=3500)
     hours = WorkingHours(master_id=master.id, weekday=0, start_min=600, end_min=1200)
     off = TimeOff(master_id=master.id, date=datetime(2026, 8, 1).date())

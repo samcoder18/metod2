@@ -28,5 +28,6 @@ class ProfileOut(BaseModel):
     timezone: str
     default_duration_min: int
     buffer_min: int
+    telegram_connected: bool
 
     model_config = {"from_attributes": True}

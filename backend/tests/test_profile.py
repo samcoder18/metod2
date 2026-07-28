@@ -28,6 +28,7 @@ def test_me_returns_master(client):
     assert r.json()["email"] == "oleg@example.com"
     assert r.json()["timezone"] == "Europe/Moscow"
     assert "password_hash" not in r.json()
+    assert r.json()["telegram_connected"] is False
 
 
 def test_me_rejects_garbage_token(client):

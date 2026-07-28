@@ -1,8 +1,12 @@
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_master
+from app.config import settings
+from app.core.security import create_token
 from app.db import get_db
 from app.models import Booking, Master, Service, TimeOff, WorkingHours
 from app.schemas.master import ProfileIn, ProfileOut
@@ -15,6 +19,12 @@ router = APIRouter()
 @router.get("/me", response_model=ProfileOut)
 def read_me(master: Master = Depends(get_current_master)):
     return master
+
+
+@router.get("/me/telegram-link")
+def telegram_link(master: Master = Depends(get_current_master)):
+    token = create_token(master.id, "bot_link", timedelta(days=7))
+    return {"url": f"https://t.me/{settings.telegram_bot_username}?start=m_{token}"}
 
 
 @router.patch("/me/profile", response_model=ProfileOut)

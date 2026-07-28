@@ -10,6 +10,9 @@ def setup_bookable(client):
     h = setup_master(client)
     sid = add_service(client, h)
     client.put("/me/schedule", json=[{"weekday": 0, "start_min": 600, "end_min": 1200}], headers=h)
+    # буфер 0, чтобы записи вплотную (10:00, 11:00) не блокировали друг друга;
+    # логика буфера покрыта отдельно в test_slots.py
+    client.patch("/me/profile", json={"buffer_min": 0}, headers=h)
     return h, sid
 
 

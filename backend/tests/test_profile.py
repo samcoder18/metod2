@@ -1,3 +1,8 @@
+from sqlalchemy import select
+
+from app.models import Master
+
+
 def auth_headers(client, email="oleg@example.com"):
     tokens = client.post(
         "/auth/register", json={"email": email, "password": "secret123"}
@@ -22,3 +27,18 @@ def test_me_returns_master(client):
     assert r.status_code == 200
     assert r.json()["email"] == "oleg@example.com"
     assert r.json()["timezone"] == "Europe/Moscow"
+    assert "password_hash" not in r.json()
+
+
+def test_me_rejects_garbage_token(client):
+    r = client.get("/me", headers={"Authorization": "Bearer not.a.token"})
+    assert r.status_code == 401
+
+
+def test_me_rejects_deleted_master(client, db):
+    headers = auth_headers(client, email="deleted@example.com")
+    master = db.scalar(select(Master).where(Master.email == "deleted@example.com"))
+    db.delete(master)
+    db.commit()
+    r = client.get("/me", headers=headers)
+    assert r.status_code == 401

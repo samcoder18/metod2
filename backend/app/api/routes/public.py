@@ -15,6 +15,7 @@ from app.models import Booking, Client, Master, Service, TimeOff, WorkingHours
 from app.schemas.public import (
     BookingCreatedOut,
     BookingIn,
+    ManageBookingOut,
     PublicMasterOut,
     PublicServiceOut,
     SlotsOut,
@@ -163,3 +164,42 @@ def create_booking(
         service_name=service.name,
         practice_name=master.practice_name,
     )
+
+
+def get_booking_by_token(db: Session, token: str) -> Booking:
+    booking = db.scalar(select(Booking).where(Booking.manage_token == token))
+    if booking is None:
+        raise HTTPException(404, "booking_not_found")
+    return booking
+
+
+def manage_out(db: Session, booking: Booking) -> ManageBookingOut:
+    master = db.get(Master, booking.master_id)
+    client = db.get(Client, booking.client_id)
+    service = db.get(Service, booking.service_id)
+    return ManageBookingOut(
+        practice_name=master.practice_name,
+        service_name=service.name,
+        starts_at=as_utc(booking.starts_at),
+        status=booking.status,
+        client_name=client.name,
+    )
+
+
+@router.get("/booking/{token}", response_model=ManageBookingOut)
+def read_manage_booking(token: str, db: Session = Depends(get_db)):
+    return manage_out(db, get_booking_by_token(db, token))
+
+
+@router.post("/booking/{token}/cancel", response_model=ManageBookingOut)
+def cancel_manage_booking(token: str, db: Session = Depends(get_db)):
+    booking = get_booking_by_token(db, token)
+    if booking.status not in ("pending", "confirmed"):
+        raise HTTPException(409, "invalid_status")
+    booking.status = "cancelled"
+    db.commit()
+    master = db.get(Master, booking.master_id)
+    client = db.get(Client, booking.client_id)
+    service = db.get(Service, booking.service_id)
+    notifications.notify_master_booking_cancelled(master, booking, client, service)
+    return manage_out(db, booking)

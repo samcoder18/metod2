@@ -1,6 +1,15 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+ALLOWED_NOTE_FLAGS = frozenset({"contraindication"})
+
+
+def validate_note_flags(v: list[str]) -> list[str]:
+    unknown = set(v) - ALLOWED_NOTE_FLAGS
+    if unknown:
+        raise ValueError(f"unknown flags: {sorted(unknown)}")
+    return v
 
 
 class ClientListOut(BaseModel):
@@ -40,3 +49,5 @@ class NoteIn(BaseModel):
     text: str = Field(min_length=1)
     flags: list[str] = []
     booking_id: int | None = None
+
+    _check_flags = field_validator("flags")(validate_note_flags)

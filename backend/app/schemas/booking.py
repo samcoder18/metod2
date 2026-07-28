@@ -2,6 +2,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.schemas.client import validate_note_flags
 from app.schemas.public import validate_hhmm
 
 
@@ -46,3 +47,5 @@ class MasterBookingIn(BaseModel):
 class DoneIn(BaseModel):
     text: str | None = Field(default=None, min_length=1)
     flags: list[str] = []
+
+    _check_flags = field_validator("flags")(validate_note_flags)

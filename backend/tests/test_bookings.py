@@ -164,6 +164,17 @@ def test_no_show(client):
     assert r.json()["status"] == "no_show"
 
 
+def test_done_unknown_flag_422(client):
+    h, sid = setup_bookable(client)
+    bid = create_by_master(client, h, sid).json()["id"]
+    r = client.post(
+        f"/me/bookings/{bid}/done",
+        json={"text": "заметка", "flags": ["x"]},
+        headers=h,
+    )
+    assert r.status_code == 422
+
+
 def test_transitions_foreign_booking_404(client, db):
     h, sid = setup_bookable(client)
     token = book_pending(client, h, sid)

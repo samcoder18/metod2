@@ -15,6 +15,9 @@ from app.schemas.service import ServiceIn, ServicePatch, ServiceOut
 
 router = APIRouter()
 
+# Слуги, занятые собственными роутами платформы (/public/booking/{token} и т.п.)
+RESERVED_SLUGS = frozenset({"booking"})
+
 
 @router.get("/me", response_model=ProfileOut)
 def read_me(master: Master = Depends(get_current_master)):
@@ -36,12 +39,16 @@ def update_profile(
     values = data.model_dump(exclude_unset=True)
     new_slug = values.get("slug")
     if new_slug and new_slug != master.slug:
+        if new_slug in RESERVED_SLUGS:
+            raise HTTPException(422, "slug_reserved")
         taken = db.scalar(
             select(Master.id).where(Master.slug == new_slug, Master.id != master.id)
         )
         if taken:
             raise HTTPException(409, "slug_taken")
     for field, value in values.items():
+        if value is None:  # null = не менять (частичное обновление)
+            continue
         setattr(master, field, value)
     db.commit()
     db.refresh(master)

@@ -78,3 +78,42 @@ def test_same_slug_kept_by_owner(client):
     client.patch("/me/profile", json={"slug": "mine"}, headers=h)
     r = client.patch("/me/profile", json={"slug": "mine", "practice_name": "Новое"}, headers=h)
     assert r.status_code == 200
+
+
+def test_reserved_slug_422(client):
+    h = auth_headers(client)
+    r = client.patch("/me/profile", json={"slug": "booking"}, headers=h)
+    assert r.status_code == 422
+    assert r.json()["detail"] == "slug_reserved"
+    assert client.get("/me", headers=h).json()["slug"] is None
+
+
+def test_invalid_timezone_422(client):
+    h = auth_headers(client)
+    r = client.patch("/me/profile", json={"timezone": "Mars/Olympus"}, headers=h)
+    assert r.status_code == 422
+
+
+def test_valid_timezone_200(client):
+    h = auth_headers(client)
+    r = client.patch("/me/profile", json={"timezone": "Asia/Novosibirsk"}, headers=h)
+    assert r.status_code == 200
+    assert r.json()["timezone"] == "Asia/Novosibirsk"
+
+
+def test_null_timezone_ignored(client):
+    h = auth_headers(client)
+    r = client.patch("/me/profile", json={"timezone": None}, headers=h)
+    assert r.status_code == 200
+    assert r.json()["timezone"] == "Europe/Moscow"
+
+
+def test_profile_duration_bounds(client):
+    h = auth_headers(client)
+    assert client.patch("/me/profile", json={"default_duration_min": 0}, headers=h).status_code == 422
+    assert client.patch("/me/profile", json={"default_duration_min": 481}, headers=h).status_code == 422
+    assert client.patch("/me/profile", json={"buffer_min": 500}, headers=h).status_code == 422
+    r = client.patch("/me/profile", json={"buffer_min": 0, "default_duration_min": 5}, headers=h)
+    assert r.status_code == 200
+    assert r.json()["buffer_min"] == 0
+    assert r.json()["default_duration_min"] == 5

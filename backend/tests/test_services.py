@@ -52,6 +52,17 @@ def test_service_validation_422(client):
     assert r.status_code == 422
 
 
+def test_service_duration_too_short_422(client):
+    h = auth_headers(client)
+    for duration in (0, 4):
+        r = client.post(
+            "/me/services",
+            json={"name": "X", "duration_min": duration, "price_rub": 100},
+            headers=h,
+        )
+        assert r.status_code == 422
+
+
 def test_patch_service_ignores_null(client):
     h = auth_headers(client)
     sid = client.post(

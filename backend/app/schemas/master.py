@@ -1,6 +1,7 @@
 import re
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
 
@@ -9,14 +10,24 @@ class ProfileIn(BaseModel):
     practice_name: str | None = None
     slug: str | None = None
     timezone: str | None = None
-    default_duration_min: int | None = None
-    buffer_min: int | None = None
+    default_duration_min: int | None = Field(default=None, ge=5, le=480)
+    buffer_min: int | None = Field(default=None, ge=0, le=120)
 
     @field_validator("slug")
     @classmethod
     def check_slug(cls, v: str | None) -> str | None:
         if v is not None and not SLUG_RE.match(v):
             raise ValueError("invalid slug")
+        return v
+
+    @field_validator("timezone")
+    @classmethod
+    def check_timezone(cls, v: str | None) -> str | None:
+        if v is not None:
+            try:
+                ZoneInfo(v)
+            except ZoneInfoNotFoundError:
+                raise ValueError("invalid timezone") from None
         return v
 
 

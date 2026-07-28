@@ -65,3 +65,15 @@ def test_create_note(client, db):
     from app.models import ClientNote
     note = db.scalar(select(ClientNote).where(ClientNote.text_encrypted.isnot(None)))
     assert "грыжа" not in note.text_encrypted
+
+
+def test_note_unknown_flag_422(client):
+    h, sid = setup_bookable(client)
+    create_by_master(client, h, sid)
+    cid = client.get("/me/clients", headers=h).json()[0]["id"]
+    r = client.post(
+        f"/me/clients/{cid}/notes",
+        json={"text": "тест", "flags": ["x"]},
+        headers=h,
+    )
+    assert r.status_code == 422

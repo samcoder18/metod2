@@ -20,7 +20,7 @@ def create_token(subject: int, kind: str, expires: timedelta) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(subject),
-        "kind": kind,  # access | refresh
+        "kind": kind,  # access | refresh | bot_link
         "iat": now,
         "exp": now + expires,
     }

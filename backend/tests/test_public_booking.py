@@ -64,6 +64,15 @@ def test_slot_conflict_409(client):
     assert r.status_code == 409
 
 
+def test_foreign_service_404(client):
+    sid = setup_bookable(client)
+    h2 = setup_master(client, slug="boris")
+    foreign_sid = add_service(client, h2)
+    r = book(client, foreign_sid)
+    assert r.status_code == 404
+    assert sid != foreign_sid
+
+
 def test_honeypot_400(client):
     sid = setup_bookable(client)
     r = book(client, sid, website="http://spam")

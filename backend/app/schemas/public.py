@@ -40,7 +40,6 @@ class BookingIn(BaseModel):
     time: str
     name: str = Field(min_length=1, max_length=255)
     phone: str = Field(min_length=5, max_length=32)
-    comment: str | None = Field(default=None, max_length=1000)
     consent_pdn: bool
     website: str = ""  # honeypot: у людей пустое
 

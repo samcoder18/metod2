@@ -42,3 +42,38 @@ def test_me_rejects_deleted_master(client, db):
     db.commit()
     r = client.get("/me", headers=headers)
     assert r.status_code == 401
+
+
+def test_set_profile_and_slug(client):
+    h = auth_headers(client)
+    r = client.patch(
+        "/me/profile",
+        json={"practice_name": "Метод Куциева", "slug": "kutiev", "buffer_min": 15},
+        headers=h,
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["slug"] == "kutiev"
+    assert body["practice_name"] == "Метод Куциева"
+    assert body["buffer_min"] == 15
+
+
+def test_invalid_slug_422(client):
+    h = auth_headers(client)
+    r = client.patch("/me/profile", json={"slug": "Bad Slug!"}, headers=h)
+    assert r.status_code == 422
+
+
+def test_duplicate_slug_409(client):
+    h1 = auth_headers(client)
+    client.patch("/me/profile", json={"slug": "taken"}, headers=h1)
+    h2 = auth_headers(client, email="other@example.com")
+    r = client.patch("/me/profile", json={"slug": "taken"}, headers=h2)
+    assert r.status_code == 409
+
+
+def test_same_slug_kept_by_owner(client):
+    h = auth_headers(client)
+    client.patch("/me/profile", json={"slug": "mine"}, headers=h)
+    r = client.patch("/me/profile", json={"slug": "mine", "practice_name": "Новое"}, headers=h)
+    assert r.status_code == 200

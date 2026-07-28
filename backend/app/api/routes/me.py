@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_master
 from app.db import get_db
-from app.models import Booking, Master, Service
+from app.models import Booking, Master, Service, TimeOff, WorkingHours
 from app.schemas.master import ProfileIn, ProfileOut
+from app.schemas.schedule import TimeOffIn, TimeOffOut, WorkingHoursIn, WorkingHoursOut
 from app.schemas.service import ServiceIn, ServicePatch, ServiceOut
 
 router = APIRouter()
@@ -103,4 +104,51 @@ def delete_service(
     if has_bookings:
         raise HTTPException(409, "service_has_bookings")
     db.delete(svc)
+    db.commit()
+
+
+@router.put("/me/schedule", response_model=list[WorkingHoursOut])
+def put_schedule(
+    items: list[WorkingHoursIn],
+    master: Master = Depends(get_current_master),
+    db: Session = Depends(get_db),
+):
+    db.execute(delete(WorkingHours).where(WorkingHours.master_id == master.id))
+    db.add_all([WorkingHours(master_id=master.id, **i.model_dump()) for i in items])
+    db.commit()
+    return db.scalars(
+        select(WorkingHours).where(WorkingHours.master_id == master.id).order_by(WorkingHours.id)
+    ).all()
+
+
+@router.get("/me/schedule", response_model=list[WorkingHoursOut])
+def get_schedule(master: Master = Depends(get_current_master), db: Session = Depends(get_db)):
+    return db.scalars(
+        select(WorkingHours).where(WorkingHours.master_id == master.id).order_by(WorkingHours.id)
+    ).all()
+
+
+@router.post("/me/time-off", response_model=TimeOffOut, status_code=201)
+def create_time_off(
+    data: TimeOffIn,
+    master: Master = Depends(get_current_master),
+    db: Session = Depends(get_db),
+):
+    off = TimeOff(master_id=master.id, **data.model_dump())
+    db.add(off)
+    db.commit()
+    db.refresh(off)
+    return off
+
+
+@router.delete("/me/time-off/{off_id}", status_code=204)
+def delete_time_off(
+    off_id: int,
+    master: Master = Depends(get_current_master),
+    db: Session = Depends(get_db),
+):
+    off = db.get(TimeOff, off_id)
+    if off is None or off.master_id != master.id:
+        raise HTTPException(404, "time_off_not_found")
+    db.delete(off)
     db.commit()

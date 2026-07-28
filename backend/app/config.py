@@ -7,6 +7,9 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 30
+    fernet_key: str = "HJDFCJBK10glzZdpCX0rLg6KPqcPTnfXEX7AYthi6RA="  # dev-only, заменить в проде
+    telegram_bot_token: str = ""
+    telegram_bot_username: str = "booking_platform_dev_bot"
 
     model_config = SettingsConfigDict(env_file=".env", env_prefix="BOOKING_")
 

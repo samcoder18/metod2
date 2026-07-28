@@ -1,0 +1,62 @@
+from tests.test_profile import auth_headers
+
+
+def setup_master(client, slug="anna"):
+    h = auth_headers(client, email=f"{slug}@example.com")
+    client.patch("/me/profile", json={"slug": slug, "practice_name": f"Студия {slug}"}, headers=h)
+    return h
+
+
+def add_service(client, h, name="Массаж", duration=60, price=3000):
+    return client.post(
+        "/me/services",
+        json={"name": name, "duration_min": duration, "price_rub": price},
+        headers=h,
+    ).json()["id"]
+
+
+def test_public_master_404(client):
+    assert client.get("/public/nope").status_code == 404
+
+
+def test_public_master_returns_services(client):
+    h = setup_master(client)
+    sid = add_service(client, h)
+    r = client.get("/public/anna")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["practice_name"] == "Студия anna"
+    assert [s["id"] for s in body["services"]] == [sid]
+
+
+def test_slots_empty_without_schedule(client):
+    h = setup_master(client)
+    sid = add_service(client, h)
+    r = client.get(f"/public/anna/slots?date=2026-08-03&service_id={sid}")
+    assert r.status_code == 200
+    assert r.json()["slots"] == []
+
+
+def test_slots_with_schedule(client):
+    h = setup_master(client)
+    sid = add_service(client, h)
+    client.put("/me/schedule", json=[{"weekday": 0, "start_min": 600, "end_min": 720}], headers=h)
+    r = client.get(f"/public/anna/slots?date=2026-08-03&service_id={sid}")
+    assert r.json()["slots"] == ["10:00", "10:30", "11:00"]
+
+
+def test_slots_foreign_service_404(client):
+    h1 = setup_master(client)
+    sid = add_service(client, h1)
+    setup_master(client, slug="boris")
+    r = client.get(f"/public/boris/slots?date=2026-08-03&service_id={sid}")
+    assert r.status_code == 404
+
+
+def test_slots_time_off_day(client):
+    h = setup_master(client)
+    sid = add_service(client, h)
+    client.put("/me/schedule", json=[{"weekday": 0, "start_min": 600, "end_min": 720}], headers=h)
+    client.post("/me/time-off", json={"date": "2026-08-03", "reason": "отпуск"}, headers=h)
+    r = client.get(f"/public/anna/slots?date=2026-08-03&service_id={sid}")
+    assert r.json()["slots"] == []

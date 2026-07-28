@@ -6,6 +6,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.main import app
 from app.db import Base, get_db
+from app import models  # noqa: F401 — регистрирует таблицы в Base.metadata
 
 engine = create_engine(
     "sqlite://",

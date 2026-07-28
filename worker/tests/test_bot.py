@@ -125,3 +125,17 @@ def test_callback_client_cancel(db):
     assert db.get(Booking, booking.id).status == "cancelled"
     # мастер уведомлён об отмене
     assert "отменил" in texts_to(captured, 111)[0]
+
+
+def test_non_text_message_gets_hint(db):
+    captured = []
+    update = {"update_id": 3, "message": {"message_id": 2, "chat": {"id": 555}}}
+    handle_update(db, make_mock(captured), update)
+    assert "Перейдите по ссылке" in texts_to(captured, 555)[0]
+
+
+def test_callback_client_cancel_by_stranger_ignored(db):
+    master, client, svc, booking = seed(db, status="confirmed")
+    captured = []
+    handle_update(db, make_mock(captured), callback_update(999, f"x:{booking.id}"))
+    assert db.get(Booking, booking.id).status == "confirmed"

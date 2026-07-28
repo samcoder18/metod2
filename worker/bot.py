@@ -10,6 +10,7 @@ Callback-кнопки:
 - x:<booking_id> — клиент отменяет запись (из напоминания за 24 ч)
 """
 
+import logging
 import threading
 import time
 
@@ -25,6 +26,8 @@ from app.models import Booking, Client, Master, Service
 
 POLL_TIMEOUT = 30
 
+logger = logging.getLogger(__name__)
+
 
 def handle_update(db: Session, tg: httpx.Client, update: dict) -> None:
     if "message" in update:
@@ -37,7 +40,7 @@ def handle_message(db: Session, tg: httpx.Client, message: dict) -> None:
     text = message.get("text") or ""
     chat_id = message["chat"]["id"]
     parts = text.split(maxsplit=1)
-    if parts[0] != "/start" or len(parts) < 2:
+    if not parts or parts[0] != "/start" or len(parts) < 2:
         telegram.send_message(
             tg, chat_id, "Перейдите по ссылке от вашего мастера, чтобы подключить уведомления."
         )
@@ -145,6 +148,7 @@ def poll_loop(session_factory: sessionmaker, tg: httpx.Client, stop: threading.E
         try:
             updates = telegram.get_updates(tg, offset, timeout=POLL_TIMEOUT)
         except (telegram.TelegramError, httpx.HTTPError):
+            logger.warning("getUpdates failed", exc_info=True)
             time.sleep(5)
             continue
         for upd in updates:
@@ -153,4 +157,5 @@ def poll_loop(session_factory: sessionmaker, tg: httpx.Client, stop: threading.E
                 try:
                     handle_update(db, tg, upd)
                 except Exception:
+                    logger.exception("handle_update failed")
                     db.rollback()

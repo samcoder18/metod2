@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_master
 from app.db import get_db
-from app.models import Master, Service
+from app.models import Booking, Master, Service
 from app.schemas.master import ProfileIn, ProfileOut
 from app.schemas.service import ServiceIn, ServicePatch, ServiceOut
 
@@ -82,6 +82,8 @@ def update_service(
 ):
     svc = get_owned_service(db, master.id, service_id)
     for field, value in data.model_dump(exclude_unset=True).items():
+        if value is None:
+            continue
         setattr(svc, field, value)
     db.commit()
     db.refresh(svc)
@@ -95,5 +97,10 @@ def delete_service(
     db: Session = Depends(get_db),
 ):
     svc = get_owned_service(db, master.id, service_id)
+    has_bookings = db.scalar(
+        select(Booking.id).where(Booking.service_id == svc.id).limit(1)
+    )
+    if has_bookings:
+        raise HTTPException(409, "service_has_bookings")
     db.delete(svc)
     db.commit()

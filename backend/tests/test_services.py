@@ -1,3 +1,6 @@
+from datetime import datetime, timezone
+
+from app.models import Booking, Client
 from tests.test_profile import auth_headers
 
 
@@ -35,6 +38,7 @@ def test_cannot_touch_foreign_service(client):
         headers=h1,
     ).json()["id"]
     h2 = auth_headers(client, email="other@example.com")
+    assert client.get("/me/services", headers=h2).json() == []
     assert client.get(f"/me/services/{sid}", headers=h2).status_code == 404
     assert client.patch(f"/me/services/{sid}", json={"price_rub": 1}, headers=h2).status_code == 404
     assert client.delete(f"/me/services/{sid}", headers=h2).status_code == 404
@@ -46,3 +50,43 @@ def test_service_validation_422(client):
         "/me/services", json={"name": "", "duration_min": 0, "price_rub": -5}, headers=h
     )
     assert r.status_code == 422
+
+
+def test_patch_service_ignores_null(client):
+    h = auth_headers(client)
+    sid = client.post(
+        "/me/services",
+        json={"name": "Массаж спины", "duration_min": 60, "price_rub": 3500},
+        headers=h,
+    ).json()["id"]
+
+    r = client.patch(f"/me/services/{sid}", json={"price_rub": None}, headers=h)
+    assert r.status_code == 200
+    assert r.json()["price_rub"] == 3500
+
+
+def test_delete_service_with_bookings_409(client, db):
+    h = auth_headers(client)
+    master_id = client.get("/me", headers=h).json()["id"]
+    sid = client.post(
+        "/me/services",
+        json={"name": "X", "duration_min": 30, "price_rub": 100},
+        headers=h,
+    ).json()["id"]
+
+    cl = Client(master_id=master_id, name="Иван", phone="+79001234567")
+    db.add(cl)
+    db.flush()
+    db.add(
+        Booking(
+            master_id=master_id,
+            client_id=cl.id,
+            service_id=sid,
+            starts_at=datetime(2026, 8, 1, 10, 0, tzinfo=timezone.utc),
+            manage_token="tok-delete-guard-test",
+        )
+    )
+    db.commit()
+
+    r = client.delete(f"/me/services/{sid}", headers=h)
+    assert r.status_code == 409

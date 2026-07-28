@@ -100,3 +100,21 @@ def test_failed_after_3_attempts_notifies_master(session_factory):
         assert rem.status == "failed"
         assert rem.attempts == 3
         assert rem.last_error
+
+
+def test_network_error_counts_as_attempt(session_factory):
+    def no_network(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection refused", request=request)
+
+    tg = httpx.Client(base_url="https://api.telegram.org/botTEST",
+                      transport=httpx.MockTransport(no_network))
+    with session_factory() as session:
+        *_, rem = seed(session)
+        rid = rem.id
+    processed = send_due_reminders(session_factory, tg, now=NOW)
+    assert processed == 1
+    with session_factory() as session:
+        rem = session.get(Reminder, rid)
+        assert rem.status == "pending"
+        assert rem.attempts == 1
+        assert rem.last_error

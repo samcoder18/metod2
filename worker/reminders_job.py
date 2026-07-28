@@ -44,7 +44,9 @@ def send_due_reminders(session_factory: sessionmaker, tg: httpx.Client,
             try:
                 notifications.send_reminder(tg, master, booking, client, service, rem.kind)
                 rem.status = "sent"
-            except TelegramError as exc:
+            except (TelegramError, httpx.HTTPError) as exc:
+                # Ловим и сетевые сбои httpx: недоступность сети == неудачная
+                # попытка Telegram, она не должна ронять всю джобу.
                 rem.attempts += 1
                 rem.last_error = str(exc)[:500]
                 if rem.attempts >= MAX_ATTEMPTS:

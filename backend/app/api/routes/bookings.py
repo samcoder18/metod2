@@ -10,12 +10,13 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_master
 from app.api.routes.public import find_or_create_client, resolve_slot
 from app.core import notifications
+from app.core.encryption import encrypt_text
 from app.core.reminders import create_reminders
 from app.core.slots import as_utc
 from app.db import get_db
-from app.models import Booking, Client, Master, Service
+from app.models import Booking, Client, ClientNote, Master, Service
 from app.schemas.booking import (
-    BookingClientOut, BookingOut, BookingServiceOut, MasterBookingIn,
+    BookingClientOut, BookingOut, BookingServiceOut, DoneIn, MasterBookingIn,
 )
 
 router = APIRouter(prefix="/me/bookings")
@@ -97,4 +98,90 @@ def create_booking_by_master(
     db.commit()
     db.refresh(booking)
     notifications.notify_client_confirmed(master, booking, client, service)
+    return booking_out(db, booking)
+
+
+TRANSITIONS = {
+    "confirm": ("pending", "confirmed"),
+    "cancel": (("pending", "confirmed"), "cancelled"),
+    "done": ("confirmed", "done"),
+    "no_show": ("confirmed", "no_show"),
+}
+
+
+def apply_transition(booking: Booking, action: str) -> None:
+    allowed_from, target = TRANSITIONS[action]
+    allowed = (allowed_from,) if isinstance(allowed_from, str) else allowed_from
+    if booking.status not in allowed:
+        raise HTTPException(409, "invalid_status")
+    booking.status = target
+
+
+def transition_response(db: Session, master: Master, booking_id: int, action: str) -> Booking:
+    booking = get_owned_booking(db, master.id, booking_id)
+    apply_transition(booking, action)
+    return booking
+
+
+@router.post("/{booking_id}/confirm", response_model=BookingOut)
+def confirm_booking(
+    booking_id: int,
+    master: Master = Depends(get_current_master),
+    db: Session = Depends(get_db),
+):
+    booking = transition_response(db, master, booking_id, "confirm")
+    create_reminders(db, booking)
+    db.commit()
+    db.refresh(booking)
+    client = db.get(Client, booking.client_id)
+    service = db.get(Service, booking.service_id)
+    notifications.notify_client_confirmed(master, booking, client, service)
+    return booking_out(db, booking)
+
+
+@router.post("/{booking_id}/cancel", response_model=BookingOut)
+def cancel_booking(
+    booking_id: int,
+    master: Master = Depends(get_current_master),
+    db: Session = Depends(get_db),
+):
+    booking = transition_response(db, master, booking_id, "cancel")
+    db.commit()
+    db.refresh(booking)
+    client = db.get(Client, booking.client_id)
+    service = db.get(Service, booking.service_id)
+    notifications.notify_client_cancelled(master, booking, client, service)
+    return booking_out(db, booking)
+
+
+@router.post("/{booking_id}/done", response_model=BookingOut)
+def done_booking(
+    booking_id: int,
+    data: DoneIn | None = None,
+    master: Master = Depends(get_current_master),
+    db: Session = Depends(get_db),
+):
+    booking = transition_response(db, master, booking_id, "done")
+    if data is not None and data.text:
+        db.add(ClientNote(
+            master_id=master.id,
+            client_id=booking.client_id,
+            booking_id=booking.id,
+            text_encrypted=encrypt_text(data.text),
+            flags=data.flags,
+        ))
+    db.commit()
+    db.refresh(booking)
+    return booking_out(db, booking)
+
+
+@router.post("/{booking_id}/no_show", response_model=BookingOut)
+def no_show_booking(
+    booking_id: int,
+    master: Master = Depends(get_current_master),
+    db: Session = Depends(get_db),
+):
+    booking = transition_response(db, master, booking_id, "no_show")
+    db.commit()
+    db.refresh(booking)
     return booking_out(db, booking)

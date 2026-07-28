@@ -73,3 +73,98 @@ def test_list_bookings_isolation_and_filter(client):
     assert client.get("/me/bookings", headers=h2).json() == []
     assert client.get("/me/bookings?status=cancelled", headers=h).json() == []
     assert len(client.get("/me/bookings?status=confirmed", headers=h).json()) == 1
+
+
+def test_list_bookings_date_filters(client):
+    h, sid = setup_bookable(client)
+    create_by_master(client, h, sid)  # 03.08.2026 10:00 МСК
+    r = client.get("/me/bookings?date_from=2026-08-03&date_to=2026-08-03", headers=h)
+    assert len(r.json()) == 1
+    assert client.get("/me/bookings?date_from=2026-08-04", headers=h).json() == []
+    assert client.get("/me/bookings?date_to=2026-08-02", headers=h).json() == []
+
+
+def book_pending(client, h, sid, time_str="10:00"):
+    """Публичная заявка pending от slug-мастера anna."""
+    r = client.post(
+        "/public/anna/bookings",
+        json={"service_id": sid, "date": "2026-08-03", "time": time_str,
+              "name": "Анна", "phone": "+79001111111", "consent_pdn": True},
+    )
+    assert r.status_code == 201
+    return r.json()["manage_token"]
+
+
+def booking_id_by_token(db, token):
+    return db.scalar(select(Booking).where(Booking.manage_token == token)).id
+
+
+def test_confirm_pending(client, db, monkeypatch):
+    h, sid = setup_bookable(client)
+    calls = []
+    monkeypatch.setattr(notifications, "notify_client_confirmed",
+                        lambda *args: calls.append(args))
+    token = book_pending(client, h, sid)
+    bid = booking_id_by_token(db, token)
+    r = client.post(f"/me/bookings/{bid}/confirm", headers=h)
+    assert r.status_code == 200
+    assert r.json()["status"] == "confirmed"
+    assert len(db.scalars(select(Reminder)).all()) == 2
+    assert len(calls) == 1
+
+
+def test_confirm_twice_409(client, db):
+    h, sid = setup_bookable(client)
+    token = book_pending(client, h, sid)
+    bid = booking_id_by_token(db, token)
+    client.post(f"/me/bookings/{bid}/confirm", headers=h)
+    assert client.post(f"/me/bookings/{bid}/confirm", headers=h).status_code == 409
+
+
+def test_cancel_notifies_client(client, db, monkeypatch):
+    h, sid = setup_bookable(client)
+    calls = []
+    monkeypatch.setattr(notifications, "notify_client_cancelled",
+                        lambda *args: calls.append(args))
+    token = book_pending(client, h, sid)
+    bid = booking_id_by_token(db, token)
+    r = client.post(f"/me/bookings/{bid}/cancel", headers=h)
+    assert r.status_code == 200
+    assert r.json()["status"] == "cancelled"
+    assert len(calls) == 1
+
+
+def test_done_with_encrypted_note(client, db):
+    h, sid = setup_bookable(client)
+    bid = create_by_master(client, h, sid).json()["id"]
+    r = client.post(
+        f"/me/bookings/{bid}/done",
+        json={"text": "жаловалась на шею", "flags": ["contraindication"]},
+        headers=h,
+    )
+    assert r.status_code == 200
+    assert r.json()["status"] == "done"
+    from app.models import ClientNote
+    note = db.scalar(select(ClientNote))
+    assert "шею" not in note.text_encrypted  # в БД — шифротекст
+    from app.core.encryption import decrypt_text
+    assert decrypt_text(note.text_encrypted) == "жаловалась на шею"
+    assert note.flags == ["contraindication"]
+    assert note.booking_id == bid
+
+
+def test_no_show(client):
+    h, sid = setup_bookable(client)
+    bid = create_by_master(client, h, sid).json()["id"]
+    r = client.post(f"/me/bookings/{bid}/no_show", headers=h)
+    assert r.status_code == 200
+    assert r.json()["status"] == "no_show"
+
+
+def test_transitions_foreign_booking_404(client, db):
+    h, sid = setup_bookable(client)
+    token = book_pending(client, h, sid)
+    bid = booking_id_by_token(db, token)
+    h2 = auth_headers(client, email="other@example.com")
+    for action in ("confirm", "cancel", "done", "no_show"):
+        assert client.post(f"/me/bookings/{bid}/{action}", headers=h2).status_code == 404

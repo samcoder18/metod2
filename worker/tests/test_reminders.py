@@ -118,3 +118,26 @@ def test_network_error_counts_as_attempt(session_factory):
         assert rem.status == "pending"
         assert rem.attempts == 1
         assert rem.last_error
+
+
+def test_future_reminder_not_picked(session_factory):
+    captured = []
+    with session_factory() as session:
+        *_, rem = seed(session)
+        rem.send_at = NOW + timedelta(hours=1)
+        session.commit()
+        rid = rem.id
+    processed = send_due_reminders(session_factory, make_mock(captured), now=NOW)
+    assert processed == 0
+    with session_factory() as session:
+        assert session.get(Reminder, rid).status == "pending"
+    assert captured == []
+
+
+def test_non_pending_reminder_not_picked(session_factory):
+    captured = []
+    with session_factory() as session:
+        seed(session, reminder_status="sent")
+    processed = send_due_reminders(session_factory, make_mock(captured), now=NOW)
+    assert processed == 0
+    assert captured == []

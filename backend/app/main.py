@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api.routes import auth
+from app.api.routes import auth, me
 
 app = FastAPI(title="Booking Platform API")
 
@@ -11,3 +11,4 @@ def health():
 
 
 app.include_router(auth.router)
+app.include_router(me.router)

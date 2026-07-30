@@ -30,7 +30,10 @@ export default function OnboardingPage() {
   const { profile, reload } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [step, setStep] = useState(() => Number(params.get("step") ?? "1"));
+  const [step, setStep] = useState(() => {
+    const s = Number(params.get("step") ?? "1");
+    return Number.isInteger(s) && s >= 1 && s <= 3 ? s : 1;
+  });
 
   // Шаг 1
   const [practiceName, setPracticeName] = useState(profile?.practice_name ?? "");
@@ -45,6 +48,8 @@ export default function OnboardingPage() {
   const [sName, setSName] = useState("");
   const [sDuration, setSDuration] = useState("");
   const [sPrice, setSPrice] = useState("");
+  const [serviceError, setServiceError] = useState<string | null>(null);
+  const [serviceBusy, setServiceBusy] = useState(false);
 
   // Шаг 3
   const [days, setDays] = useState<DayRow[]>(
@@ -55,12 +60,21 @@ export default function OnboardingPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (step === 2) api<ServiceOut[]>("/me/services").then(setServices);
+    if (step === 2) {
+      api<ServiceOut[]>("/me/services")
+        .then(setServices)
+        .catch(() => setServiceError("Не удалось загрузить услуги"));
+    }
   }, [step]);
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
     setSlugError(null);
+    setError(null);
+    if (!practiceName.trim()) {
+      setError("Укажите название практики");
+      return;
+    }
     setBusy(true);
     try {
       await api("/me/profile", {
@@ -86,12 +100,20 @@ export default function OnboardingPage() {
 
   async function addService(e: React.FormEvent) {
     e.preventDefault();
-    const s = await api<ServiceOut>("/me/services", {
-      body: { name: sName, duration_min: Number(sDuration), price_rub: Number(sPrice) },
-    });
-    setServices((xs) => [...xs, s]);
-    setSName("");
-    setSPrice("");
+    setServiceError(null);
+    setServiceBusy(true);
+    try {
+      const s = await api<ServiceOut>("/me/services", {
+        body: { name: sName, duration_min: Number(sDuration), price_rub: Number(sPrice) },
+      });
+      setServices((xs) => [...xs, s]);
+      setSName("");
+      setSPrice("");
+    } catch {
+      setServiceError("Не удалось добавить услугу. Попробуйте ещё раз.");
+    } finally {
+      setServiceBusy(false);
+    }
   }
 
   async function saveSchedule() {
@@ -166,6 +188,7 @@ export default function OnboardingPage() {
                  value={duration} onChange={(e) => setDuration(e.target.value)} />
           <Input label="Перерыв между сеансами, мин" required type="number" min={0} max={120}
                  value={buffer} onChange={(e) => setBuffer(e.target.value)} />
+          {error && <p role="alert" className="text-terra text-sm">{error}</p>}
           <Button type="submit" loading={busy} className="w-full">Далее</Button>
         </form>
       )}
@@ -188,8 +211,9 @@ export default function OnboardingPage() {
               <Input label="Цена, ₽" required type="number" min={0}
                      value={sPrice} onChange={(e) => setSPrice(e.target.value)} />
             </div>
-            <Button type="submit" variant="ghost">+ Добавить услугу</Button>
+            <Button type="submit" variant="ghost" loading={serviceBusy}>+ Добавить услугу</Button>
           </form>
+          {serviceError && <p role="alert" className="text-terra text-sm">{serviceError}</p>}
           <Button disabled={services.length === 0} onClick={() => setStep(3)} className="w-full">
             Далее
           </Button>

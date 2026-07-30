@@ -51,7 +51,8 @@ test("409 slug_taken — ошибка под полем, шаг не пропу�
     "PATCH /me/profile": new ApiError(409, "slug_taken"),
   });
   renderWithRouter(<App />, ["/onboarding"]);
-  await userEvent.type(await screen.findByLabelText("Slug"), "anna");
+  await userEvent.type(await screen.findByLabelText("Название практики"), "Студия");
+  await userEvent.type(screen.getByLabelText("Slug"), "anna");
   await userEvent.click(screen.getByRole("button", { name: "Далее" }));
   expect(await screen.findByText(/занят/i)).toBeInTheDocument();
   expect(screen.getByText("Шаг 1 из 3")).toBeInTheDocument();
@@ -95,4 +96,28 @@ test("шаг 3: расписание отправляется минутами; 
   ]);
   expect(await screen.findByText(/anna/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Скопировать" })).toBeInTheDocument();
+});
+
+test("шаг 2: ошибка добавления услуги показывается текстом", async () => {
+  setupApi();
+  mockApi({
+    "GET /me/services": [],
+    "GET /me": { ...NEW_MASTER, slug: "anna", practice_name: "Студия" },
+    "POST /me/services": new ApiError(500, "boom"),
+  });
+  renderWithRouter(<App />, ["/onboarding?step=2"]);
+  await userEvent.type(await screen.findByLabelText("Название"), "Массаж");
+  await userEvent.type(screen.getByLabelText("Длительность, мин"), "60");
+  await userEvent.type(screen.getByLabelText("Цена, ₽"), "3000");
+  await userEvent.click(screen.getByRole("button", { name: "+ Добавить услугу" }));
+  expect(await screen.findByText(/не удалось добавить услугу/i)).toBeInTheDocument();
+});
+
+test("шаг 1: пустое название практики — ошибка, PATCH не уходит", async () => {
+  setupApi();
+  renderWithRouter(<App />, ["/onboarding"]);
+  await userEvent.type(await screen.findByLabelText("Slug"), "anna");
+  await userEvent.click(screen.getByRole("button", { name: "Далее" }));
+  expect(await screen.findByText(/укажите название практики/i)).toBeInTheDocument();
+  expect(apiMock.mock.calls.find(([p]) => p === "/me/profile")).toBeUndefined();
 });

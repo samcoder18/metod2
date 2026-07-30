@@ -9,6 +9,7 @@ import { Button } from "../../components/ui/Button";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
 import { CalendarStrip } from "../../components/ui/CalendarStrip";
+import { PlusIcon } from "../../components/ui/icons";
 import { fmtTime, toApiDate } from "../../lib/format";
 import { NewBookingSheet } from "./NewBookingSheet";
 
@@ -103,12 +104,14 @@ export default function CalendarPage() {
       )}
 
       <button
+        type="button"
         aria-label="Новая запись"
         onClick={() => setNewOpen(true)}
         className="fixed bottom-20 md:bottom-6 right-4 w-14 h-14 rounded-full bg-accent
-          text-on-accent text-2xl leading-none z-30"
+          text-on-accent z-30 flex items-center justify-center shadow-glow
+          transition-transform active:scale-95"
       >
-        +
+        <PlusIcon className="w-6 h-6" />
       </button>
       <NewBookingSheet
         open={newOpen}

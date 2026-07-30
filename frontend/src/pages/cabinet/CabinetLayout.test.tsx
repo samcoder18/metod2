@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 
 import { mockApi, renderWithRouter } from "../../test/utils";
 import App from "../../App";
@@ -34,6 +34,14 @@ test("навигация: 4 пункта, бейдж pending на «Заявка
     expect((await screen.findAllByRole("link", { name: new RegExp(name) })).length).toBeGreaterThan(0);
   }
   expect((await screen.findAllByText("2")).length).toBeGreaterThan(0);
+});
+
+test("показывает иконки в навигации и профиль мастера внизу sidebar", async () => {
+  mockApi({ "GET /me/bookings": [], "GET /me": MASTER });
+  renderWithRouter(<App />, ["/app/calendar"]);
+  const sidebar = await screen.findByTestId("sidebar");
+  expect(within(sidebar).getByTestId("nav-icon-calendar")).toBeInTheDocument();
+  expect(within(sidebar).getByTestId("sidebar-profile")).toBeInTheDocument();
 });
 
 test("мастер без slug → редирект на онбординг", async () => {

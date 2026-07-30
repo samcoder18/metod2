@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 
 import { api } from "../../api/client";
 import type { BookingOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
+import type { CabinetOutletContext } from "./CabinetLayout";
 import { BookingCard } from "../../components/ui/BookingCard";
 import { Button } from "../../components/ui/Button";
 import { Empty } from "../../components/ui/Empty";
@@ -13,6 +15,7 @@ import { toApiDate } from "../../lib/format";
 export default function RequestsPage() {
   const { profile } = useAuth();
   const { toast } = useToast();
+  const { refreshPending } = useOutletContext<CabinetOutletContext>();
   const [bookings, setBookings] = useState<BookingOut[] | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
@@ -36,6 +39,7 @@ export default function RequestsPage() {
       await api(`/me/bookings/${b.id}/${action}`, { method: "POST" });
       toast(action === "confirm" ? "Запись подтверждена, клиент уведомлён" : "Заявка отклонена");
       setBookings((xs) => (xs ?? []).filter((x) => x.id !== b.id));
+      refreshPending();
     } catch {
       toast("Не удалось. Обновите список.", "error");
       load();

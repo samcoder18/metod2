@@ -15,8 +15,9 @@ from app.schemas.service import ServiceIn, ServicePatch, ServiceOut
 
 router = APIRouter()
 
-# Слуги, занятые собственными роутами платформы (/public/booking/{token} и т.п.)
-RESERVED_SLUGS = frozenset({"booking"})
+# Слуги, занятые роутами платформы (/public/booking/{token}), маршрутами фронтенда
+# (app, login, onboarding, privacy) и префиксами API (me, auth, public)
+RESERVED_SLUGS = frozenset({"booking", "app", "login", "onboarding", "privacy", "me", "auth", "public"})
 
 
 @router.get("/me", response_model=ProfileOut)
@@ -142,6 +143,13 @@ def put_schedule(
 def get_schedule(master: Master = Depends(get_current_master), db: Session = Depends(get_db)):
     return db.scalars(
         select(WorkingHours).where(WorkingHours.master_id == master.id).order_by(WorkingHours.id)
+    ).all()
+
+
+@router.get("/me/time-off", response_model=list[TimeOffOut])
+def list_time_off(master: Master = Depends(get_current_master), db: Session = Depends(get_db)):
+    return db.scalars(
+        select(TimeOff).where(TimeOff.master_id == master.id).order_by(TimeOff.date)
     ).all()
 
 

@@ -41,3 +41,21 @@ def test_time_off_foreign_404(client):
     tid = client.post("/me/time-off", json={"date": "2026-08-01"}, headers=h1).json()["id"]
     h2 = auth_headers(client, email="other@example.com")
     assert client.delete(f"/me/time-off/{tid}", headers=h2).status_code == 404
+
+
+def test_time_off_list(client):
+    h = auth_headers(client)
+    client.post("/me/time-off", json={"date": "2026-09-01"}, headers=h)
+    client.post("/me/time-off", json={"date": "2026-09-05", "reason": "отпуск"}, headers=h)
+    r = client.get("/me/time-off", headers=h)
+    assert r.status_code == 200
+    assert [o["date"] for o in r.json()] == ["2026-09-01", "2026-09-05"]
+    h2 = auth_headers(client, email="other@example.com")
+    assert client.get("/me/time-off", headers=h2).json() == []
+
+
+def test_reserved_frontend_slugs(client):
+    h = auth_headers(client)
+    for slug in ("app", "login", "onboarding", "privacy", "me", "auth", "public"):
+        r = client.patch("/me/profile", json={"slug": slug}, headers=h)
+        assert r.status_code == 422, slug

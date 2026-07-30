@@ -19,6 +19,8 @@ export default function App() {
     <AuthProvider>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        {/* Заглушка до задачи 11 — без неё цикл редиректов /app ↔ /onboarding */}
+        <Route path="/onboarding" element={<RequireAuth><p>Онбординг</p></RequireAuth>} />
         <Route path="/app/*" element={<RequireAuth><p>Кабинет</p></RequireAuth>} />
         <Route path="*" element={<Navigate to="/app/calendar" replace />} />
       </Routes>

@@ -30,6 +30,8 @@ export default function ClientsPage() {
 
   useEffect(() => load(params.get("query") ?? ""), [load, params]);
 
+  useEffect(() => setQuery(params.get("query") ?? ""), [params]);
+
   return (
     <div>
       <h1 className="font-tenor text-2xl mb-4">Клиенты</h1>

@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { apiMock, mockApi, renderWithRouter } from "../../test/utils";
+import { ApiError } from "../../api/client";
 import App from "../../App";
 
 const MASTER = {
@@ -87,4 +88,15 @@ test("добавление заметки с флагом", async () => {
   expect(call?.[1]?.body).toEqual({
     text: "новая", flags: ["contraindication"],
   });
+});
+
+test("карточка: ошибка загрузки → экран ошибки с кнопкой «К списку»", async () => {
+  mockApi({
+    "GET /me/clients/1": new ApiError(404, "client_not_found"),
+    "GET /me": MASTER,
+    "GET /me/bookings": [],
+  });
+  renderWithRouter(<App />, ["/app/clients/1"]);
+  expect(await screen.findByText("Не удалось загрузить клиента")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "К списку" })).toBeInTheDocument();
 });

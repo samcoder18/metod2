@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../../api/client";
 import type { ClientDetailOut } from "../../api/types";
@@ -7,6 +7,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { Badge, StatusBadge } from "../../components/ui/Badge";
 import { BottomSheet } from "../../components/ui/BottomSheet";
 import { Button } from "../../components/ui/Button";
+import { Empty } from "../../components/ui/Empty";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { Textarea } from "../../components/ui/Textarea";
 import { useToast } from "../../components/ui/Toast";
@@ -14,10 +15,12 @@ import { fmtDate, fmtDateTime } from "../../lib/format";
 
 export default function ClientDetailPage() {
   const { id = "" } = useParams();
+  const navigate = useNavigate();
   const { profile } = useAuth();
   const { toast } = useToast();
   const tz = profile?.timezone ?? "Europe/Moscow";
   const [client, setClient] = useState<ClientDetailOut | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [tab, setTab] = useState<"history" | "notes">("history");
   const [noteOpen, setNoteOpen] = useState(false);
   const [text, setText] = useState("");
@@ -25,10 +28,14 @@ export default function ClientDetailPage() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
-    api<ClientDetailOut>(`/me/clients/${id}`).then(setClient).catch(() => setClient(null));
+    let cancelled = false;
+    api<ClientDetailOut>(`/me/clients/${id}`)
+      .then((c) => { if (!cancelled) setClient(c); })
+      .catch(() => { if (!cancelled) setLoadError(true); });
+    return () => { cancelled = true; };
   }, [id]);
 
-  useEffect(load, [load]);
+  useEffect(() => load(), [load]);
 
   async function saveNote(e: React.FormEvent) {
     e.preventDefault();
@@ -47,6 +54,10 @@ export default function ClientDetailPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (loadError) {
+    return <Empty text="Не удалось загрузить клиента" actionLabel="К списку" onAction={() => navigate("/app/clients")} />;
   }
 
   if (!client) {
@@ -91,6 +102,9 @@ export default function ClientDetailPage() {
           <Button variant="ghost" className="mb-4" onClick={() => setNoteOpen(true)}>
             Добавить заметку
           </Button>
+          {client.notes.length === 0 && (
+            <p className="text-secondary py-8">Заметок пока нет</p>
+          )}
           {client.notes.map((n) => (
             <div key={n.id} className="py-3 border-b border-border">
               <div className="flex justify-between items-baseline">

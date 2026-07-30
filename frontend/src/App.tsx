@@ -6,6 +6,8 @@ import LoginPage from "./pages/LoginPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import CabinetLayout from "./pages/cabinet/CabinetLayout";
 import CalendarPage from "./pages/cabinet/CalendarPage";
+import ClientDetailPage from "./pages/cabinet/ClientDetailPage";
+import ClientsPage from "./pages/cabinet/ClientsPage";
 import RequestsPage from "./pages/cabinet/RequestsPage";
 import ManageBookingPage from "./pages/public/ManageBookingPage";
 import PublicMasterPage from "./pages/public/PublicMasterPage";
@@ -32,7 +34,8 @@ export default function App() {
             <Route index element={<Navigate to="calendar" replace />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="requests" element={<RequestsPage />} />
-            <Route path="clients" element={<p>Клиенты — задача 16</p>} />
+            <Route path="clients" element={<ClientsPage />} />
+            <Route path="clients/:id" element={<ClientDetailPage />} />
             <Route path="settings" element={<p>Настройки — задача 17</p>} />
           </Route>
           {/* /:slug до catch-all: статические сегменты React Router ранжирует выше */}

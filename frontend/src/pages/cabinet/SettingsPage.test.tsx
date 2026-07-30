@@ -1,4 +1,5 @@
 import { apiMock, mockApi, renderWithRouter } from "../../test/utils";
+import { ApiError } from "../../api/client";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -52,6 +53,22 @@ test("список выходных с удалением", async () => {
   expect(await screen.findByText("2026-09-01")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Удалить выходной 2026-09-01" }));
   expect(apiMock.mock.calls.find(([p, o]) => p === "/me/time-off/3" && o?.method === "DELETE")).toBeTruthy();
+});
+
+test("ошибка удаления выходного → error-toast, строка остаётся", async () => {
+  setupApi();
+  mockApi({
+    "GET /me/services": SERVICES,
+    "GET /me/schedule": SCHEDULE,
+    "GET /me/time-off": TIME_OFF,
+    "GET /me/bookings": [],
+    "GET /me": MASTER,
+    "DELETE /me/time-off/3": new ApiError(500, "boom"),
+  });
+  renderWithRouter(<App />, ["/app/settings"]);
+  await userEvent.click(await screen.findByRole("button", { name: "Удалить выходной 2026-09-01" }));
+  expect(await screen.findByText("Не удалось удалить выходной")).toBeInTheDocument();
+  expect(screen.getByText("2026-09-01")).toBeInTheDocument();
 });
 
 test("уведомления: бот не подключён → ссылка t.me из /me/telegram-link", async () => {

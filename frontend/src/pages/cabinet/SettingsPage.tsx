@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../../api/client";
 import type { ServiceOut, TimeOffOut, WorkingHoursOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { Button } from "../../components/ui/Button";
+import { Empty } from "../../components/ui/Empty";
 import { Input } from "../../components/ui/Input";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
@@ -21,31 +22,61 @@ export default function SettingsPage() {
   const [timeOff, setTimeOff] = useState<TimeOffOut[] | null>(null);
   const [newOffDate, setNewOffDate] = useState("");
   const [tgLink, setTgLink] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
-    api<ServiceOut[]>("/me/services").then(setServices);
-    api<WorkingHoursOut[]>("/me/schedule").then(setSchedule);
-    api<TimeOffOut[]>("/me/time-off").then(setTimeOff);
+    let cancelled = false;
+    Promise.all([
+      api<ServiceOut[]>("/me/services"),
+      api<WorkingHoursOut[]>("/me/schedule"),
+      api<TimeOffOut[]>("/me/time-off"),
+    ])
+      .then(([sv, sch, off]) => {
+        if (cancelled) return;
+        setServices(sv);
+        setSchedule(sch);
+        setTimeOff(off);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoadError(true);
+        toast("Не удалось загрузить настройки", "error");
+      });
     if (!profile?.telegram_connected) {
-      api<{ url: string }>("/me/telegram-link").then((r) => setTgLink(r.url)).catch(() => {});
+      api<{ url: string }>("/me/telegram-link")
+        .then((r) => { if (!cancelled) setTgLink(r.url); })
+        .catch(() => {});
     }
-  }, [profile?.telegram_connected]);
+    return () => { cancelled = true; };
+  }, [profile?.telegram_connected, toast]);
 
   const publicUrl = `${window.location.origin}/${profile?.slug}`;
 
   async function removeTimeOff(id: number) {
-    await api(`/me/time-off/${id}`, { method: "DELETE" });
-    setTimeOff((xs) => (xs ?? []).filter((x) => x.id !== id));
-    toast("Выходной удалён");
+    try {
+      await api(`/me/time-off/${id}`, { method: "DELETE" });
+      setTimeOff((xs) => (xs ?? []).filter((x) => x.id !== id));
+      toast("Выходной удалён");
+    } catch {
+      toast("Не удалось удалить выходной", "error");
+    }
   }
 
   async function addTimeOff(e: React.FormEvent) {
     e.preventDefault();
     if (!newOffDate) return;
-    const created = await api<TimeOffOut>("/me/time-off", { body: { date: newOffDate } });
-    setTimeOff((xs) => [...(xs ?? []), created]);
-    setNewOffDate("");
-    toast("Выходной добавлен");
+    try {
+      const created = await api<TimeOffOut>("/me/time-off", { body: { date: newOffDate } });
+      setTimeOff((xs) => [...(xs ?? []), created]);
+      setNewOffDate("");
+      toast("Выходной добавлен");
+    } catch {
+      toast("Не удалось добавить выходной", "error");
+    }
+  }
+
+  if (loadError) {
+    return <Empty text="Не удалось загрузить настройки" />;
   }
 
   if (!services || !schedule || !timeOff) {
@@ -59,7 +90,11 @@ export default function SettingsPage() {
       <section className="py-4 border-b border-border">
         <h2 className="text-[11px] uppercase tracking-[0.32em] text-secondary mb-2">Ссылка</h2>
         <p className="break-all mb-3">{publicUrl}</p>
-        <Button variant="ghost" onClick={() => { navigator.clipboard.writeText(publicUrl); toast("Скопировано"); }}>
+        <Button variant="ghost" onClick={() => {
+          navigator.clipboard.writeText(publicUrl)
+            .then(() => toast("Скопировано"))
+            .catch(() => toast("Не удалось скопировать", "error"));
+        }}>
           Скопировать
         </Button>
       </section>
@@ -125,7 +160,7 @@ export default function SettingsPage() {
         <h2 className="text-[11px] uppercase tracking-[0.32em] text-secondary mb-2">
           Согласия и документы
         </h2>
-        <a href="/privacy" className="text-accent text-sm">Политика конфиденциальности (v1)</a>
+        <Link to="/privacy" className="text-accent text-sm">Политика конфиденциальности (v1)</Link>
       </section>
 
       <div className="py-6">

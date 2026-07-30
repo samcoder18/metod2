@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { ToastProvider } from "./components/ui/Toast";
 import LoginPage from "./pages/LoginPage";
+import PublicMasterPage from "./pages/public/PublicMasterPage";
 
 export function RequireAuth({ children }: { children: React.ReactElement }) {
   const { profile, loading } = useAuth();
@@ -24,6 +25,8 @@ export default function App() {
           {/* Заглушка до задачи 11 — без неё цикл редиректов /app ↔ /onboarding */}
           <Route path="/onboarding" element={<RequireAuth><p>Онбординг</p></RequireAuth>} />
           <Route path="/app/*" element={<RequireAuth><p>Кабинет</p></RequireAuth>} />
+          {/* /:slug до catch-all: статические сегменты React Router ранжирует выше */}
+          <Route path="/:slug" element={<PublicMasterPage />} />
           <Route path="*" element={<Navigate to="/app/calendar" replace />} />
         </Routes>
       </ToastProvider>

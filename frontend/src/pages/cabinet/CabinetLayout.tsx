@@ -36,6 +36,7 @@ export default function CabinetLayout() {
     <div className="min-h-screen md:flex">
       {/* Десктоп: sidebar */}
       <nav
+        aria-label="Основная навигация"
         data-testid="sidebar"
         className="hidden md:flex md:flex-col md:w-60 md:shrink-0
           md:border-r md:border-border md:p-4 md:min-h-screen"
@@ -74,7 +75,7 @@ export default function CabinetLayout() {
       </div>
 
       {/* Мобильный: bottom-nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-surface border-t border-border flex">
+      <nav aria-label="Основная навигация" className="md:hidden fixed bottom-0 left-0 right-0 bg-surface border-t border-border flex">
         {NAV.map(({ to, label, Icon, testid }) => (
           <NavLink
             key={to}

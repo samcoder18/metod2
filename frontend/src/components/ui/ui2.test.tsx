@@ -44,6 +44,16 @@ test("BookingCard: время, имя, услуга, статус", async () => 
   expect(onClick).toHaveBeenCalledWith(BOOKING);
 });
 
+test("BookingCard: кликабельная карточка — это button с доступным именем", () => {
+  render(<BookingCard booking={BOOKING} tz={TZ} onClick={() => {}} />);
+  expect(screen.getByRole("button", { name: /анна/i })).toBeInTheDocument();
+});
+
+test("BookingCard: карточка без onClick не является кнопкой", () => {
+  render(<BookingCard booking={BOOKING} tz={TZ} />);
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
 test("CalendarStrip: 14 дней, выбор дня", async () => {
   const onSelect = vi.fn();
   const today = new Date(2026, 7, 1); // 1 августа 2026

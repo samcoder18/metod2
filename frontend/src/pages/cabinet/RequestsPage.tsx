@@ -17,12 +17,18 @@ export default function RequestsPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const load = useCallback(() => {
+    let cancelled = false;
     api<BookingOut[]>(`/me/bookings?status=pending&date_from=${toApiDate(new Date())}`)
-      .then(setBookings)
-      .catch(() => setBookings([]));
-  }, []);
+      .then((xs) => { if (!cancelled) setBookings(xs); })
+      .catch(() => {
+        if (cancelled) return;
+        setBookings([]);
+        toast("Не удалось загрузить заявки", "error");
+      });
+    return () => { cancelled = true; };
+  }, [toast]);
 
-  useEffect(load, [load]);
+  useEffect(() => load(), [load]);
 
   async function act(b: BookingOut, action: "confirm" | "cancel") {
     setBusyId(b.id);
@@ -56,7 +62,7 @@ export default function RequestsPage() {
                 <Button loading={busyId === b.id} onClick={() => act(b, "confirm")}>
                   Подтвердить
                 </Button>
-                <Button variant="danger-ghost" onClick={() => act(b, "cancel")}>
+                <Button variant="danger-ghost" disabled={busyId === b.id} onClick={() => act(b, "cancel")}>
                   Отклонить
                 </Button>
               </>

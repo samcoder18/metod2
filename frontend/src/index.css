@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: #100F0D;
+  --color-surface: #171512;
+  --color-raised: #1D1A16;
+  --color-foreground: #ECE7DE;
+  --color-secondary: #9C968C;
+  --color-accent: #C9A24B;
+  --color-accent-deep: #8F7331;
+  --color-border: #27231E;
+  --color-on-accent: #14120F;
+  --color-sage: #7FA88F;
+  --color-terra: #B26A5B;
+  --color-cancelled: #6B655C;
+  --font-tenor: "Tenor Sans", sans-serif;
+  --font-cormorant: "Cormorant Garamond", serif;
+  --font-onest: "Onest", sans-serif;
+}
+
+body {
+  @apply bg-background text-foreground font-onest antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

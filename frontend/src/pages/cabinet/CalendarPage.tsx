@@ -10,6 +10,7 @@ import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
 import { CalendarStrip } from "../../components/ui/CalendarStrip";
 import { fmtTime, toApiDate } from "../../lib/format";
+import { NewBookingSheet } from "./NewBookingSheet";
 
 function mondayOf(d: Date): Date {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -29,6 +30,7 @@ export default function CalendarPage() {
   const [noteText, setNoteText] = useState("");
   const [noteFlag, setNoteFlag] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
 
   const load = useCallback(() => {
     setBookings(null);
@@ -99,6 +101,21 @@ export default function CalendarPage() {
       ) : (
         <WeekView date={date} bookings={bookings} tz={tz} onSelect={setSelected} />
       )}
+
+      <button
+        aria-label="Новая запись"
+        onClick={() => setNewOpen(true)}
+        className="fixed bottom-20 md:bottom-6 right-4 w-14 h-14 rounded-full bg-accent
+          text-on-accent text-2xl leading-none z-30"
+      >
+        +
+      </button>
+      <NewBookingSheet
+        open={newOpen}
+        slug={profile?.slug ?? ""}
+        onClose={() => setNewOpen(false)}
+        onCreated={load}
+      />
 
       <BottomSheet
         open={selected !== null}

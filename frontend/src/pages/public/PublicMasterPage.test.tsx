@@ -53,7 +53,8 @@ test("с шага формы возвращает к выбору времени
 
   await userEvent.click(screen.getByRole("button", { name: "Назад" }));
 
-  expect(await screen.findByRole("button", { name: "11:00" })).toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("button", { name: "11:00" }));
+  expect(await screen.findByLabelText("Имя")).toBeInTheDocument();
 });
 
 test("на шаге услуг кнопки «Назад» нет", async () => {

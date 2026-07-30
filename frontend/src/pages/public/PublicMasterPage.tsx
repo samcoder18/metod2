@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useParams } from "react-router-dom";
 
 import { api } from "../../api/client";
@@ -82,47 +83,60 @@ export default function PublicMasterPage() {
       <h1 className="font-tenor text-display mb-8">
         {master.practice_name ?? master.slug}
       </h1>
-      {step === "services" && (
-        <ServicesStep
-          services={master.services}
-          onSelect={(s) => {
-            setService(s);
-            setTime(null);
-            setStep("datetime");
-          }}
-        />
-      )}
-      {step === "datetime" && service && (
-        <DateTimeStep
-          slug={slug}
-          service={service}
-          date={date}
-          time={time}
-          onDate={(d) => {
-            setDate(d);
-            setTime(null);
-          }}
-          onTime={(t) => {
-            setTime(t);
-            setStep("form");
-          }}
-        />
-      )}
-      {step === "form" && service && time && (
-        <FormStep
-          slug={slug}
-          service={service}
-          date={date}
-          time={time}
-          onCreated={(b) => {
-            setCreated(b);
-            setStep("success");
-          }}
-        />
-      )}
-      {step === "success" && created && (
-        <SuccessStep booking={created} date={date} time={time!} tz={master.timezone} />
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={step}
+          initial={{ opacity: 0, x: 24 * dirRef.current }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -24 * dirRef.current }}
+          transition={{ duration: 0.25, ease: [0.32, 0.72, 0, 1] }}
+        >
+          {step === "services" && (
+            <ServicesStep
+              services={master.services}
+              onSelect={(s) => {
+                dirRef.current = 1;
+                setService(s);
+                setTime(null);
+                setStep("datetime");
+              }}
+            />
+          )}
+          {step === "datetime" && service && (
+            <DateTimeStep
+              slug={slug}
+              service={service}
+              date={date}
+              time={time}
+              onDate={(d) => {
+                setDate(d);
+                setTime(null);
+              }}
+              onTime={(t) => {
+                dirRef.current = 1;
+                setTime(t);
+                setStep("form");
+              }}
+            />
+          )}
+          {step === "form" && service && time && (
+            <FormStep
+              slug={slug}
+              service={service}
+              date={date}
+              time={time}
+              onCreated={(b) => {
+                dirRef.current = 1;
+                setCreated(b);
+                setStep("success");
+              }}
+            />
+          )}
+          {step === "success" && created && (
+            <SuccessStep booking={created} date={date} time={time!} tz={master.timezone} />
+          )}
+        </motion.div>
+      </AnimatePresence>
     </main>
   );
 }

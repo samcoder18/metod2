@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -12,6 +12,10 @@ const ERROR_TEXTS: Record<string, string> = {
 export default function LoginPage() {
   const { login, register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  // RequireAuth кладёт исходный путь в state.from — возвращаем туда после входа
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
+    ?? "/app/calendar";
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,7 +29,7 @@ export default function LoginPage() {
     try {
       if (mode === "login") await login(email, password);
       else await register(email, password);
-      navigate("/app/calendar", { replace: true });
+      navigate(from, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? (ERROR_TEXTS[err.detail] ?? err.detail) : "Нет соединения");
     } finally {
@@ -53,7 +57,7 @@ export default function LoginPage() {
                    value={password} className={inputCls}
                    onChange={(e) => setPassword(e.target.value)} />
           </div>
-          {error && <p className="text-terra text-sm">{error}</p>}
+          {error && <p role="alert" className="text-terra text-sm">{error}</p>}
           <button type="submit" disabled={busy}
                   className="w-full h-12 bg-accent text-on-accent rounded-sm uppercase text-xs tracking-[0.18em] disabled:opacity-50">
             {busy ? "…" : mode === "login" ? "Войти" : "Создать аккаунт"}

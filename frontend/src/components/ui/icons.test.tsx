@@ -1,7 +1,8 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { CalendarIcon, ChevronLeftIcon, PlusIcon } from "./icons";
+import * as icons from "./icons";
+import { CalendarIcon } from "./icons";
 
 describe("icons", () => {
   it("рендерит svg с переданным className", () => {
@@ -12,7 +13,7 @@ describe("icons", () => {
   });
 
   it("все иконки aria-hidden", () => {
-    for (const Icon of [CalendarIcon, ChevronLeftIcon, PlusIcon]) {
+    for (const Icon of Object.values(icons)) {
       const { container } = render(<Icon />);
       expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     }

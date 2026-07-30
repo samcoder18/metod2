@@ -54,7 +54,7 @@ export function UsersIcon({ className }: IconProps) {
 export function SettingsIcon({ className }: IconProps) {
   return (
     <svg {...base(className)}>
-      <path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0" />
+      <path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12" />
       <circle cx="16" cy="7" r="2" />
       <circle cx="10" cy="12" r="2" />
       <circle cx="18" cy="17" r="2" />

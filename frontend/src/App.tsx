@@ -5,6 +5,7 @@ import { ToastProvider } from "./components/ui/Toast";
 import LoginPage from "./pages/LoginPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import CabinetLayout from "./pages/cabinet/CabinetLayout";
+import CalendarPage from "./pages/cabinet/CalendarPage";
 import ManageBookingPage from "./pages/public/ManageBookingPage";
 import PublicMasterPage from "./pages/public/PublicMasterPage";
 
@@ -27,7 +28,8 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/onboarding" element={<RequireAuth><OnboardingPage /></RequireAuth>} />
           <Route path="/app" element={<RequireAuth><CabinetLayout /></RequireAuth>}>
-            <Route path="calendar" element={<p>Календарь — задача 13</p>} />
+            <Route index element={<Navigate to="calendar" replace />} />
+            <Route path="calendar" element={<CalendarPage />} />
             <Route path="requests" element={<p>Заявки — задача 15</p>} />
             <Route path="clients" element={<p>Клиенты — задача 16</p>} />
             <Route path="settings" element={<p>Настройки — задача 17</p>} />

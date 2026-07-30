@@ -15,6 +15,7 @@ beforeEach(() => {
 test("форма входа: email + пароль, успешный вход ведёт на /app/calendar", async () => {
   mockApi({
     "POST /auth/login": { access_token: "a", refresh_token: "r", token_type: "bearer" },
+    "GET /me/bookings": [],
     "GET /me": { id: 1, email: "m@example.com", practice_name: "Студия", slug: "anna",
                  timezone: "Europe/Moscow", default_duration_min: 60, buffer_min: 10,
                  telegram_connected: false },

@@ -25,11 +25,15 @@ export function DateTimeStep({
   const [slots, setSlots] = useState<string[] | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     setSlots(null);
     api<SlotsOut>(
       `/public/${slug}/slots?date=${toApiDate(date)}&service_id=${service.id}`,
       { auth: false },
-    ).then((r) => setSlots(r.slots));
+    )
+      .then((r) => { if (!cancelled) setSlots(r.slots); })
+      .catch(() => { if (!cancelled) setSlots([]); }); // ошибка сети → «мест нет» (MVP)
+    return () => { cancelled = true; };
   }, [slug, service.id, date]);
 
   return (

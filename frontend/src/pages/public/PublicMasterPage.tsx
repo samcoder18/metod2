@@ -73,7 +73,10 @@ export default function PublicMasterPage() {
           service={service}
           date={date}
           time={time}
-          onDate={setDate}
+          onDate={(d) => {
+            setDate(d);
+            setTime(null);
+          }}
           onTime={(t) => {
             setTime(t);
             setStep("form");

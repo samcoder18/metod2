@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 // utils.tsx регистрирует vi.mock("../api/client") — импортировать до App,
 // чтобы мок применился к модулю до его первой загрузки.
 import { mockApi, renderWithRouter } from "../../test/utils";
+import { ApiError } from "../../api/client";
 import App from "../../App";
 import { toApiDate } from "../../lib/format";
 
@@ -38,6 +39,16 @@ test("слоты загружаются для выбранной даты и о
 test("нет слотов: «На этот день мест нет»", async () => {
   mockApi({
     "GET /public/anna/slots": { date: todayApi(), slots: [] },
+    "GET /public/anna": MASTER,
+  });
+  renderWithRouter(<App />, ["/anna"]);
+  await userEvent.click(await screen.findByText("Массаж"));
+  expect(await screen.findByText("На этот день мест нет")).toBeInTheDocument();
+});
+
+test("ошибка сети при загрузке слотов → «На этот день мест нет»", async () => {
+  mockApi({
+    "GET /public/anna/slots": new ApiError(500, "boom"),
     "GET /public/anna": MASTER,
   });
   renderWithRouter(<App />, ["/anna"]);

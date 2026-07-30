@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { api } from "../../api/client";
@@ -6,6 +6,7 @@ import type {
   BookingCreatedOut, PublicMasterOut, PublicServiceOut,
 } from "../../api/types";
 import { Empty } from "../../components/ui/Empty";
+import { ChevronLeftIcon } from "../../components/ui/icons";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { ServicesStep } from "./ServicesStep";
 import { DateTimeStep } from "./DateTimeStep";
@@ -23,6 +24,17 @@ export default function PublicMasterPage() {
   const [date, setDate] = useState<Date>(new Date());
   const [time, setTime] = useState<string | null>(null);
   const [created, setCreated] = useState<BookingCreatedOut | null>(null);
+  const dirRef = useRef(1); // 1 — вперёд по воронке, -1 — назад (для анимаций переходов)
+
+  function goBack() {
+    dirRef.current = -1;
+    if (step === "form") {
+      setTime(null);
+      setStep("datetime");
+    } else if (step === "datetime") {
+      setStep("services");
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +65,17 @@ export default function PublicMasterPage() {
 
   return (
     <main className="min-h-screen max-w-xl mx-auto px-4 py-12">
+      {(step === "datetime" || step === "form") && (
+        <button
+          type="button"
+          onClick={goBack}
+          className="flex items-center gap-1 text-sm text-secondary
+            hover:text-foreground transition-colors mb-4"
+        >
+          <ChevronLeftIcon className="w-4 h-4" />
+          Назад
+        </button>
+      )}
       <p className="text-[11px] uppercase tracking-brand text-secondary mb-2">
         Шаг {stepNum} из 4
       </p>

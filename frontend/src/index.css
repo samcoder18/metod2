@@ -13,9 +13,21 @@
   --color-sage: #7FA88F;
   --color-terra: #B26A5B;
   --color-cancelled: #6B655C;
+  --radius-control: 4px;
+  --radius-card: 12px;
+  --ease-brand: cubic-bezier(0.32, 0.72, 0, 1);
+  --shadow-glow: 0 0 24px rgba(201, 162, 75, 0.18);
   --font-tenor: "Tenor Sans", sans-serif;
   --font-cormorant: "Cormorant Garamond", serif;
   --font-onest: "Onest", sans-serif;
+}
+
+@utility text-display {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+}
+
+@utility tracking-brand {
+  letter-spacing: 0.32em;
 }
 
 body {

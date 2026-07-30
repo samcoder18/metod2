@@ -53,10 +53,10 @@ export default function PublicMasterPage() {
 
   return (
     <main className="min-h-screen max-w-xl mx-auto px-4 py-12">
-      <p className="text-[11px] uppercase tracking-[0.32em] text-secondary mb-2">
+      <p className="text-[11px] uppercase tracking-brand text-secondary mb-2">
         Шаг {stepNum} из 4
       </p>
-      <h1 className="font-tenor text-[clamp(2rem,6vw,3.5rem)] mb-8">
+      <h1 className="font-tenor text-display mb-8">
         {master.practice_name ?? master.slug}
       </h1>
       {step === "services" && (

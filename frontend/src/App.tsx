@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { AuthProvider, useAuth } from "./auth/AuthContext";
+import { ToastProvider } from "./components/ui/Toast";
 import LoginPage from "./pages/LoginPage";
 
 export function RequireAuth({ children }: { children: React.ReactElement }) {
@@ -17,13 +18,15 @@ export function RequireAuth({ children }: { children: React.ReactElement }) {
 export default function App() {
   return (
     <AuthProvider>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        {/* Заглушка до задачи 11 — без неё цикл редиректов /app ↔ /onboarding */}
-        <Route path="/onboarding" element={<RequireAuth><p>Онбординг</p></RequireAuth>} />
-        <Route path="/app/*" element={<RequireAuth><p>Кабинет</p></RequireAuth>} />
-        <Route path="*" element={<Navigate to="/app/calendar" replace />} />
-      </Routes>
+      <ToastProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          {/* Заглушка до задачи 11 — без неё цикл редиректов /app ↔ /onboarding */}
+          <Route path="/onboarding" element={<RequireAuth><p>Онбординг</p></RequireAuth>} />
+          <Route path="/app/*" element={<RequireAuth><p>Кабинет</p></RequireAuth>} />
+          <Route path="*" element={<Navigate to="/app/calendar" replace />} />
+        </Routes>
+      </ToastProvider>
     </AuthProvider>
   );
 }

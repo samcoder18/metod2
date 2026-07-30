@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import { MotionGlobalConfig } from "framer-motion";
 
 // В окружении Vitest на Node >= 22 глобальный localStorage — нативный объект
 // Node без методов Storage (нужен флаг --localstorage-file), и он затеняет
@@ -26,3 +27,6 @@ Object.defineProperty(globalThis, "localStorage", {
   writable: true,
   configurable: true,
 });
+
+// Анимации мгновенные в тестах — assertions только на конечное состояние
+MotionGlobalConfig.skipAnimations = true;

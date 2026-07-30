@@ -49,6 +49,13 @@ test("409 при повторной отмене → текст «уже неа�
   expect(await screen.findByText(/уже неактивна/i)).toBeInTheDocument();
 });
 
+test("сетевая ошибка → не «не найдена», а «не удалось загрузить»", async () => {
+  mockApi({ "GET /public/booking/tok-1": new ApiError(500, "boom") });
+  renderWithRouter(<App />, ["/booking/tok-1"]);
+  expect(await screen.findByText(/не удалось загрузить/i)).toBeInTheDocument();
+  expect(screen.queryByText("Запись не найдена")).not.toBeInTheDocument();
+});
+
 test("плохой токен → «Запись не найдена»", async () => {
   mockApi({ "GET /public/booking/nope": new ApiError(404, "booking_not_found") });
   renderWithRouter(<App />, ["/booking/nope"]);

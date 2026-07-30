@@ -13,13 +13,20 @@ export default function ManageBookingPage() {
   const { token = "" } = useParams();
   const [booking, setBooking] = useState<ManageBookingOut | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     api<ManageBookingOut>(`/public/booking/${token}`, { auth: false })
-      .then(setBooking)
-      .catch(() => setNotFound(true));
+      .then((b) => { if (!cancelled) setBooking(b); })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 404) setNotFound(true);
+        else setLoadError(true);
+      });
+    return () => { cancelled = true; };
   }, [token]);
 
   async function cancel() {
@@ -50,6 +57,13 @@ export default function ManageBookingPage() {
       </main>
     );
   }
+  if (loadError) {
+    return (
+      <main className="min-h-screen max-w-xl mx-auto px-4">
+        <Empty text="Не удалось загрузить запись. Обновите страницу." />
+      </main>
+    );
+  }
   if (!booking) {
     return (
       <main className="min-h-screen max-w-xl mx-auto px-4 py-12">
@@ -71,7 +85,7 @@ export default function ManageBookingPage() {
         </div>
         <StatusBadge status={booking.status as never} />
       </div>
-      {error && <p className="text-terra text-sm mt-4">{error}</p>}
+      {error && <p role="alert" className="text-terra text-sm mt-4">{error}</p>}
       {active && (
         <Button variant="danger-ghost" loading={busy} onClick={cancel} className="mt-8">
           Отменить запись

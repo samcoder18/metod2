@@ -9,6 +9,8 @@ import { Empty } from "../../components/ui/Empty";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { ServicesStep } from "./ServicesStep";
 import { DateTimeStep } from "./DateTimeStep";
+import { FormStep } from "./FormStep";
+import { SuccessStep } from "./SuccessStep";
 
 export type Step = "services" | "datetime" | "form" | "success";
 
@@ -82,6 +84,21 @@ export default function PublicMasterPage() {
             setStep("form");
           }}
         />
+      )}
+      {step === "form" && service && time && (
+        <FormStep
+          slug={slug}
+          service={service}
+          date={date}
+          time={time}
+          onCreated={(b) => {
+            setCreated(b);
+            setStep("success");
+          }}
+        />
+      )}
+      {step === "success" && created && (
+        <SuccessStep booking={created} date={date} time={time!} tz={master.timezone} />
       )}
     </main>
   );

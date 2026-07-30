@@ -5,7 +5,7 @@ import { StatusBadge } from "./Badge";
 import { Button } from "./Button";
 import { Empty } from "./Empty";
 import { Input } from "./Input";
-import { Skeleton } from "./Skeleton";
+import { Skeleton, BookingListSkeleton, ClientListSkeleton } from "./Skeleton";
 import { ToastProvider, useToast } from "./Toast";
 
 test("Button: варианты и loading", () => {
@@ -45,6 +45,18 @@ test("Empty: фраза и действие", async () => {
 test("Skeleton: N строк с пульсом", () => {
   const { container } = render(<Skeleton rows={3} />);
   expect(container.querySelectorAll(".animate-pulse")).toHaveLength(3);
+});
+
+describe("skeleton-варианты", () => {
+  it("BookingListSkeleton имитирует карточки записей", () => {
+    render(<BookingListSkeleton />);
+    expect(screen.getByTestId("booking-list-skeleton")).toBeInTheDocument();
+  });
+
+  it("ClientListSkeleton имитирует список клиентов", () => {
+    render(<ClientListSkeleton />);
+    expect(screen.getByTestId("client-list-skeleton")).toBeInTheDocument();
+  });
 });
 
 function ToastProbe() {

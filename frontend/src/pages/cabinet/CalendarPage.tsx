@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { motion } from "framer-motion";
 
 import { api, ApiError } from "../../api/client";
 import type { BookingOut } from "../../api/types";
@@ -6,7 +7,8 @@ import { useAuth } from "../../auth/AuthContext";
 import { BookingCard } from "../../components/ui/BookingCard";
 import { BottomSheet } from "../../components/ui/BottomSheet";
 import { Button } from "../../components/ui/Button";
-import { Skeleton } from "../../components/ui/Skeleton";
+import { Empty } from "../../components/ui/Empty";
+import { BookingListSkeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
 import { CalendarStrip } from "../../components/ui/CalendarStrip";
 import { PlusIcon } from "../../components/ui/icons";
@@ -89,14 +91,30 @@ export default function CalendarPage() {
         <CalendarStrip startDate={new Date()} selected={date} onSelect={setDate} />
       )}
       {bookings === null ? (
-        <Skeleton rows={4} />
+        <BookingListSkeleton />
       ) : mode === "day" ? (
         <div>
-          {bookings.map((b) => (
-            <BookingCard key={b.id} booking={b} tz={tz} onClick={setSelected} />
-          ))}
+          <motion.div
+            initial="hidden"
+            animate="show"
+            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.05 } } }}
+          >
+            {bookings.map((b) => (
+              <motion.div
+                key={b.id}
+                variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } }}
+                transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+              >
+                <BookingCard booking={b} tz={tz} onClick={setSelected} />
+              </motion.div>
+            ))}
+          </motion.div>
           {bookings.length === 0 && (
-            <p className="font-cormorant italic text-xl text-secondary py-8">Записей нет</p>
+            <Empty
+              text="Записей нет"
+              actionLabel="Создать запись"
+              onAction={() => setNewOpen(true)}
+            />
           )}
         </div>
       ) : (

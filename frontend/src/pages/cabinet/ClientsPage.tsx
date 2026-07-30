@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { motion } from "framer-motion";
 
 import { api } from "../../api/client";
 import type { ClientListOut } from "../../api/types";
 import { Button } from "../../components/ui/Button";
 import { Empty } from "../../components/ui/Empty";
 import { Input } from "../../components/ui/Input";
-import { Skeleton } from "../../components/ui/Skeleton";
+import { ClientListSkeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
 import { fmtDate } from "../../lib/format";
 import { useAuth } from "../../auth/AuthContext";
@@ -46,26 +47,38 @@ export default function ClientsPage() {
         <Button type="submit" variant="ghost" className="self-end">Найти</Button>
       </form>
       {clients === null ? (
-        <Skeleton rows={4} />
+        <ClientListSkeleton />
       ) : clients.length === 0 ? (
         <Empty text="Клиентов пока нет" />
       ) : (
-        clients.map((c) => (
-          <Link key={c.id} to={`/app/clients/${c.id}`}
-                className="block py-3 border-b border-border">
-            <div className="flex justify-between items-baseline">
-              <span>{c.name}</span>
-              <span className="text-sm text-secondary">
-                {c.visits} {plural(c.visits)}
-              </span>
-            </div>
-            <div className="text-sm text-secondary">
-              {c.last_visit
-                ? `Последний: ${fmtDate(c.last_visit, profile?.timezone ?? "Europe/Moscow")}`
-                : "Визитов не было"}
-            </div>
-          </Link>
-        ))
+        <motion.div
+          initial="hidden"
+          animate="show"
+          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.05 } } }}
+        >
+          {clients.map((c) => (
+            <motion.div
+              key={c.id}
+              variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } }}
+              transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+            >
+              <Link to={`/app/clients/${c.id}`}
+                    className="block py-3 border-b border-border">
+                <div className="flex justify-between items-baseline">
+                  <span>{c.name}</span>
+                  <span className="text-sm text-secondary">
+                    {c.visits} {plural(c.visits)}
+                  </span>
+                </div>
+                <div className="text-sm text-secondary">
+                  {c.last_visit
+                    ? `Последний: ${fmtDate(c.last_visit, profile?.timezone ?? "Europe/Moscow")}`
+                    : "Визитов не было"}
+                </div>
+              </Link>
+            </motion.div>
+          ))}
+        </motion.div>
       )}
     </div>
   );

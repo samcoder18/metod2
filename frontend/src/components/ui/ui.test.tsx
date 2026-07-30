@@ -15,6 +15,8 @@ test("Button: варианты и loading", () => {
   expect(screen.getByRole("button")).toHaveClass("border");
   rerender(<Button loading>Сохранить</Button>);
   expect(screen.getByRole("button")).toBeDisabled();
+  rerender(<Button loading disabled={false}>Сохранить</Button>);
+  expect(screen.getByRole("button")).toBeDisabled();
 });
 
 test("Input: лейбл, ошибка", () => {

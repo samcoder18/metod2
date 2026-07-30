@@ -10,6 +10,7 @@ export function Button({
   variant = "primary",
   loading = false,
   className = "",
+  disabled,
   children,
   ...rest
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -20,7 +21,7 @@ export function Button({
     <button
       className={`h-12 px-5 rounded-sm transition-colors duration-150 ease-out
         disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
-      disabled={loading || rest.disabled}
+      disabled={loading || disabled}
       {...rest}
     >
       {loading ? "…" : children}

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { ToastProvider } from "./components/ui/Toast";
 import LoginPage from "./pages/LoginPage";
+import OnboardingPage from "./pages/OnboardingPage";
 import ManageBookingPage from "./pages/public/ManageBookingPage";
 import PublicMasterPage from "./pages/public/PublicMasterPage";
 
@@ -23,8 +24,7 @@ export default function App() {
       <ToastProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          {/* Заглушка до задачи 11 — без неё цикл редиректов /app ↔ /onboarding */}
-          <Route path="/onboarding" element={<RequireAuth><p>Онбординг</p></RequireAuth>} />
+          <Route path="/onboarding" element={<RequireAuth><OnboardingPage /></RequireAuth>} />
           <Route path="/app/*" element={<RequireAuth><p>Кабинет</p></RequireAuth>} />
           {/* /:slug до catch-all: статические сегменты React Router ранжирует выше */}
           <Route path="/booking/:token" element={<ManageBookingPage />} />

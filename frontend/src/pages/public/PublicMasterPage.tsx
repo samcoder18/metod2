@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
-import { api, ApiError } from "../../api/client";
+import { api } from "../../api/client";
 import type {
   BookingCreatedOut, PublicMasterOut, PublicServiceOut,
 } from "../../api/types";
 import { Empty } from "../../components/ui/Empty";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { ServicesStep } from "./ServicesStep";
+import { DateTimeStep } from "./DateTimeStep";
 
 export type Step = "services" | "datetime" | "form" | "success";
 
@@ -22,12 +23,13 @@ export default function PublicMasterPage() {
   const [created, setCreated] = useState<BookingCreatedOut | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+    setMaster(null);
+    setNotFound(false);
     api<PublicMasterOut>(`/public/${slug}`, { auth: false })
-      .then(setMaster)
-      .catch((e) => {
-        if (e instanceof ApiError && e.status === 404) setNotFound(true);
-        else setNotFound(true); // сеть/прочее — тот же экран в MVP
-      });
+      .then((m) => { if (!cancelled) setMaster(m); })
+      .catch(() => { if (!cancelled) setNotFound(true); }); // сеть/прочее — тот же экран в MVP
+    return () => { cancelled = true; };
   }, [slug]);
 
   if (notFound) {
@@ -66,7 +68,17 @@ export default function PublicMasterPage() {
         />
       )}
       {step === "datetime" && service && (
-        <p>Шаг «Дата и время» появится в задаче 8</p>
+        <DateTimeStep
+          slug={slug}
+          service={service}
+          date={date}
+          time={time}
+          onDate={setDate}
+          onTime={(t) => {
+            setTime(t);
+            setStep("form");
+          }}
+        />
       )}
     </main>
   );

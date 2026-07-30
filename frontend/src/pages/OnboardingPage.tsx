@@ -154,6 +154,9 @@ export default function OnboardingPage() {
           </Button>
           <Button onClick={() => navigate("/app/calendar")}>В кабинет</Button>
         </div>
+        <p className="text-[13px] text-secondary mt-6">
+          Добавьте кабинет на экран «Домой» — кнопка «Поделиться» в браузере.
+        </p>
       </main>
     );
   }

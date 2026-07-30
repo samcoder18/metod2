@@ -54,6 +54,7 @@ test("тап по записи → bottom sheet с действиями; «Не 
   await userEvent.click(within(sheet).getByRole("button", { name: "Не пришёл" }));
   const call = apiMock.mock.calls.find(([p]) => p === "/me/bookings/1/no_show");
   expect(call).toBeTruthy();
+  expect(call?.[1]?.method).toBe("POST");
 });
 
 test("«Завершить сеанс» → поле заметки + чекбокс противопоказаний, POST /done", async () => {

@@ -35,17 +35,23 @@ export default function CalendarPage() {
     const from = mode === "day" ? date : mondayOf(date);
     const to = new Date(from);
     to.setDate(to.getDate() + (mode === "day" ? 0 : 6));
+    let cancelled = false;
     api<BookingOut[]>(`/me/bookings?date_from=${toApiDate(from)}&date_to=${toApiDate(to)}`)
-      .then(setBookings)
-      .catch(() => setBookings([]));
-  }, [mode, date]);
+      .then((xs) => { if (!cancelled) setBookings(xs); })
+      .catch(() => {
+        if (cancelled) return;
+        setBookings([]);
+        toast("Не удалось загрузить записи", "error");
+      });
+    return () => { cancelled = true; };
+  }, [mode, date, toast]);
 
-  useEffect(load, [load]);
+  useEffect(() => load(), [load]);
 
   async function action(id: number, act: string, body?: unknown) {
     setBusy(true);
     try {
-      await api(`/me/bookings/${id}/${act}`, { body });
+      await api(`/me/bookings/${id}/${act}`, { method: "POST", body });
       toast("Готово");
       setSelected(null);
       setDoneMode(false);
@@ -91,7 +97,7 @@ export default function CalendarPage() {
           )}
         </div>
       ) : (
-        <WeekView date={date} bookings={bookings} tz={tz} onSelect={(b) => { setDate(date); setSelected(b); }} />
+        <WeekView date={date} bookings={bookings} tz={tz} onSelect={setSelected} />
       )}
 
       <BottomSheet

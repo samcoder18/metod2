@@ -27,6 +27,7 @@ export default defineConfig({
       workbox: {
         // API не кэшируем: кабинет без сети показывает «Нет соединения»,
         // публичная страница из кэша — шапку + «Запись недоступна офлайн» (оболочка).
+        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         navigateFallback: "index.html",
         navigateFallbackDenylist: [/^\/auth/, /^\/me/, /^\/public/],
       },

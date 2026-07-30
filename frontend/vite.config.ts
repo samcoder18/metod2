@@ -14,6 +14,7 @@ export default defineConfig({
         name: "Запись",
         short_name: "Запись",
         description: "Запись к мастеру и кабинет мастера",
+        lang: "ru",
         theme_color: "#100F0D",
         background_color: "#100F0D",
         display: "standalone",

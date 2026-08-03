@@ -131,9 +131,17 @@ def test_profile_update_new_fields(client, db):
     assert data["bio"].startswith("Массажист")
     assert data["city"] == "Москва"
     assert data["experience_years"] == 10
-    # null = не менять
+    # явный null очищает очищаемые поля
     r2 = client.patch("/me/profile", json={"bio": None}, headers=h)
-    assert r2.json()["bio"].startswith("Массажист")
+    assert r2.json()["bio"] is None
+    # omission (поле не передано) — не меняет значение
+    r3 = client.patch("/me/profile", json={"city": "Тверь"}, headers=h)
+    assert r3.json()["city"] == "Тверь"
+    assert r3.json()["experience_years"] == 10
+    # null очищает и остальные очищаемые поля
+    r4 = client.patch("/me/profile", json={"city": None, "experience_years": None}, headers=h)
+    assert r4.json()["city"] is None
+    assert r4.json()["experience_years"] is None
 
 
 def test_profile_photo_upload(client, db, tmp_path, monkeypatch):

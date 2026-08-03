@@ -114,3 +114,23 @@ def test_service_description_roundtrip(client, db):
     assert r.json()["description"].startswith("Классический")
     r2 = client.patch(f"/me/services/{sid}", json={"description": "Обновлённое"}, headers=h)
     assert r2.json()["description"] == "Обновлённое"
+
+
+def test_patch_service_description_clearable(client):
+    h = auth_headers(client)
+    sid = client.post(
+        "/me/services",
+        json={"name": "Массаж", "duration_min": 60, "price_rub": 3000,
+              "description": "Классический массаж"},
+        headers=h,
+    ).json()["id"]
+
+    # явный null очищает description
+    r = client.patch(f"/me/services/{sid}", json={"description": None}, headers=h)
+    assert r.status_code == 200
+    assert r.json()["description"] is None
+
+    # omission (поле не передано) — не меняет значение
+    client.patch(f"/me/services/{sid}", json={"description": "Снова заполнено"}, headers=h)
+    r2 = client.patch(f"/me/services/{sid}", json={"price_rub": 3100}, headers=h)
+    assert r2.json()["description"] == "Снова заполнено"

@@ -35,6 +35,10 @@ def telegram_link(master: Master = Depends(get_current_master)):
     return {"url": f"https://t.me/{settings.telegram_bot_username}?start=m_{token}"}
 
 
+# Поля профиля, которые можно очистить явным null в PATCH /me/profile
+CLEARABLE_PROFILE_FIELDS = {"bio", "city", "experience_years"}
+
+
 @router.patch("/me/profile", response_model=ProfileOut)
 def update_profile(
     data: ProfileIn,
@@ -52,8 +56,8 @@ def update_profile(
         if taken:
             raise HTTPException(409, "slug_taken")
     for field, value in values.items():
-        if value is None:  # null = не менять (частичное обновление)
-            continue
+        if value is None and field not in CLEARABLE_PROFILE_FIELDS:
+            continue  # null = не менять, кроме очищаемых полей
         setattr(master, field, value)
     db.commit()
     db.refresh(master)
@@ -127,6 +131,10 @@ def get_service(
     return get_owned_service(db, master.id, service_id)
 
 
+# Поля услуги, которые можно очистить явным null в PATCH /me/services/{id}
+CLEARABLE_SERVICE_FIELDS = {"description"}
+
+
 @router.patch("/me/services/{service_id}", response_model=ServiceOut)
 def update_service(
     service_id: int,
@@ -136,8 +144,8 @@ def update_service(
 ):
     svc = get_owned_service(db, master.id, service_id)
     for field, value in data.model_dump(exclude_unset=True).items():
-        if value is None:
-            continue
+        if value is None and field not in CLEARABLE_SERVICE_FIELDS:
+            continue  # null = не менять, кроме очищаемых полей
         setattr(svc, field, value)
     db.commit()
     db.refresh(svc)

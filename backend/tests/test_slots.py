@@ -101,11 +101,11 @@ def test_free_windows_today_clips_past():
 
 
 def test_free_windows_short_tail_dropped():
-    # запись 17:45–18:00 оставляет хвост < 30 мин → хвост отбрасывается
-    existing = [(datetime(2026, 8, 3, 14, 45, tzinfo=timezone.utc), 15)]  # 17:45 мск
+    # запись 17:30–17:45 оставляет хвост 17:45–18:00 (< 30 мин) → хвост отбрасывается
+    existing = [(datetime(2026, 8, 3, 14, 30, tzinfo=timezone.utc), 15)]  # 17:30 мск
     windows = compute_free_windows(
         "Europe/Moscow", 0, [(0, 600, 1080)], set(), existing,
         date(2026, 8, 3),
         datetime(2026, 7, 31, 12, 0, tzinfo=timezone.utc),
     )
-    assert windows == [("10:00", "17:45")]
+    assert windows == [("10:00", "17:30")]

@@ -15,7 +15,7 @@ export default function LoginPage() {
   const location = useLocation();
   // RequireAuth кладёт исходный путь в state.from — возвращаем туда после входа
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
-    ?? "/app/calendar";
+    ?? "/app";
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

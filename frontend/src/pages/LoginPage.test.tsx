@@ -12,11 +12,17 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-test("форма входа: email + пароль, успешный вход ведёт на /app/calendar", async () => {
+test("форма входа: email + пароль, успешный вход ведёт на «Обзор» (/app → /app/overview)", async () => {
   mockApi({
     "POST /auth/login": { access_token: "a", refresh_token: "r", token_type: "bearer" },
     "GET /me/bookings": [],
     "GET /me/free-windows": { date: "2026-08-03", windows: [] },
+    "GET /me/stats": {
+      today: { count: 0, next_booking: null, upcoming: [], free_windows: [] },
+      week: { bookings_count: 0, revenue_rub: 0, occupancy_pct: 0 },
+      clients: { new_30d: 0, repeat_share_pct: 0, sleeping: [] },
+      pending_requests: 0,
+    },
     "GET /me": { id: 1, email: "m@example.com", practice_name: "Студия", slug: "anna",
                  timezone: "Europe/Moscow", default_duration_min: 60, buffer_min: 10,
                  telegram_connected: false },
@@ -27,6 +33,8 @@ test("форма входа: email + пароль, успешный вход в�
   await userEvent.click(screen.getByRole("button", { name: "Войти" }));
   await waitFor(() => expect(screen.queryByLabelText("Email")).not.toBeInTheDocument());
   expect(localStorage.getItem("bp_access_token")).toBe("a");
+  // дефолтный редирект — /app, index-редирект в App.tsx уводит на overview
+  expect(await screen.findByRole("heading", { name: "Сегодня" })).toBeInTheDocument();
 });
 
 test("ошибка входа показывается текстом", async () => {

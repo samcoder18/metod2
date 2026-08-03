@@ -13,6 +13,11 @@ import { minutesToHHMM } from "../../lib/format";
 
 const WEEKDAYS_SHORT = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
+function hhmmToMinutes(s: string): number {
+  const [h, m] = s.split(":").map(Number);
+  return h * 60 + m;
+}
+
 export default function SettingsPage() {
   const { profile, logout } = useAuth();
   const { toast } = useToast();
@@ -26,6 +31,9 @@ export default function SettingsPage() {
   const [editSvc, setEditSvc] = useState({ name: "", duration_min: "", price_rub: "" });
   const [tgLink, setTgLink] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [days, setDays] = useState(
+    Array.from({ length: 7 }, () => ({ enabled: false, start: "10:00", end: "19:00" })),
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -38,6 +46,12 @@ export default function SettingsPage() {
         if (cancelled) return;
         setServices(sv);
         setSchedule(sch);
+        setDays((prev) => prev.map((d, wd) => {
+          const w = sch.find((x) => x.weekday === wd);
+          return w
+            ? { enabled: true, start: minutesToHHMM(w.start_min), end: minutesToHHMM(w.end_min) }
+            : d;
+        }));
         setTimeOff(off);
       })
       .catch(() => {
@@ -54,6 +68,24 @@ export default function SettingsPage() {
   }, [profile?.telegram_connected, toast]);
 
   const publicUrl = `${window.location.origin}/${profile?.slug}`;
+
+  async function saveSchedule() {
+    const body = days
+      .map((d, wd) => ({ wd, d }))
+      .filter(({ d }) => d.enabled)
+      .map(({ wd, d }) => ({
+        weekday: wd,
+        start_min: hhmmToMinutes(d.start),
+        end_min: hhmmToMinutes(d.end),
+      }));
+    try {
+      const updated = await api<WorkingHoursOut[]>("/me/schedule", { method: "PUT", body });
+      setSchedule(updated);
+      toast("Расписание сохранено");
+    } catch {
+      toast("Не удалось сохранить расписание", "error");
+    }
+  }
 
   async function removeTimeOff(id: number) {
     try {
@@ -203,11 +235,44 @@ export default function SettingsPage() {
 
       <section className="py-4 border-b border-border">
         <h2 className="text-[11px] uppercase tracking-[0.32em] text-secondary mb-2">Расписание</h2>
-        {schedule.map((w) => (
-          <div key={w.id} className="py-1 text-sm">
-            {WEEKDAYS_SHORT[w.weekday]} {minutesToHHMM(w.start_min)}–{minutesToHHMM(w.end_min)}
+        {days.map((d, wd) => (
+          <div key={wd} className="py-1 flex items-center gap-3 text-sm">
+            <label className="flex items-center gap-2 w-20">
+              <input
+                type="checkbox"
+                checked={d.enabled}
+                onChange={(e) => setDays((prev) => prev.map((x, i) =>
+                  i === wd ? { ...x, enabled: e.target.checked } : x))}
+                className="w-4 h-4 accent-[#C9A24B]"
+              />
+              {WEEKDAYS_SHORT[wd]}
+            </label>
+            <input
+              type="time"
+              aria-label={`${WEEKDAYS_SHORT[wd]} начало`}
+              disabled={!d.enabled}
+              value={d.start}
+              onChange={(e) => setDays((prev) => prev.map((x, i) =>
+                i === wd ? { ...x, start: e.target.value } : x))}
+              className="bg-raised border border-border rounded-control px-2 py-1
+                disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-accent"
+            />
+            <span className="text-secondary">–</span>
+            <input
+              type="time"
+              aria-label={`${WEEKDAYS_SHORT[wd]} конец`}
+              disabled={!d.enabled}
+              value={d.end}
+              onChange={(e) => setDays((prev) => prev.map((x, i) =>
+                i === wd ? { ...x, end: e.target.value } : x))}
+              className="bg-raised border border-border rounded-control px-2 py-1
+                disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-accent"
+            />
           </div>
         ))}
+        <Button variant="ghost" className="mt-3" onClick={saveSchedule}>
+          Сохранить расписание
+        </Button>
         <h3 className="text-[13px] text-secondary mt-4 mb-2">Выходные</h3>
         {timeOff.map((o) => (
           <div key={o.id} className="py-1 flex justify-between items-center text-sm">

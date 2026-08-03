@@ -144,6 +144,34 @@ test("при удалении услуги с записями показыва�
   ).toBeInTheDocument();
 });
 
+it("сохраняет расписание", async () => {
+  mockApi({
+    "GET /me/services": [],
+    "GET /me/schedule": [{ id: 1, weekday: 0, start_min: 600, end_min: 1200 }],
+    "GET /me/time-off": [],
+    "GET /me": MASTER,
+    "PUT /me/schedule": [{ id: 2, weekday: 0, start_min: 540, end_min: 1260 }],
+  });
+  localStorage.setItem("bp_access_token", "a");
+  localStorage.setItem("bp_refresh_token", "r");
+  renderWithRouter(<App />, ["/app/settings"]);
+  // Пн включён и заполнен из сервера: 10:00–20:00
+  const start = await screen.findByLabelText("Пн начало");
+  expect(start).toHaveValue("10:00");
+  // меняем на 09:00–21:00 и сохраняем
+  await userEvent.clear(start);
+  await userEvent.type(start, "09:00");
+  const end = screen.getByLabelText("Пн конец");
+  await userEvent.clear(end);
+  await userEvent.type(end, "21:00");
+  await userEvent.click(screen.getByRole("button", { name: "Сохранить расписание" }));
+  expect(await screen.findByText("Расписание сохранено")).toBeInTheDocument();
+  const putCall = apiMock.mock.calls.find(
+    ([p, o]) => p === "/me/schedule" && o?.method === "PUT",
+  );
+  expect(putCall?.[1]?.body).toEqual([{ weekday: 0, start_min: 540, end_min: 1260 }]);
+});
+
 test("выход из аккаунта чистит токены и ведёт на /login", async () => {
   setupApi();
   renderWithRouter(<App />, ["/app/settings"]);

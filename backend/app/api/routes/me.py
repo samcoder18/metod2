@@ -1,6 +1,10 @@
 from datetime import timedelta
+import io
+import time
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from PIL import Image
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -51,6 +55,37 @@ def update_profile(
         if value is None:  # null = не менять (частичное обновление)
             continue
         setattr(master, field, value)
+    db.commit()
+    db.refresh(master)
+    return master
+
+
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
+
+@router.post("/me/profile/photo", response_model=ProfileOut)
+def upload_photo(
+    file: UploadFile = File(...),
+    master: Master = Depends(get_current_master),
+    db: Session = Depends(get_db),
+):
+    if file.content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(422, "invalid_image")
+    data = file.file.read()
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(422, "image_too_large")
+    try:
+        img = Image.open(io.BytesIO(data))
+        img.load()
+    except Exception:
+        raise HTTPException(422, "invalid_image")
+    img.thumbnail((512, 512))
+    out_dir = Path(settings.uploads_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / f"m{master.id}.webp"
+    img.convert("RGB").save(out_path, "WEBP", quality=85)
+    master.photo_url = f"/uploads/m{master.id}.webp?v={int(time.time())}"
     db.commit()
     db.refresh(master)
     return master

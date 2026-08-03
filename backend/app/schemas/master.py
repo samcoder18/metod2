@@ -12,6 +12,9 @@ class ProfileIn(BaseModel):
     timezone: str | None = None
     default_duration_min: int | None = Field(default=None, ge=5, le=480)
     buffer_min: int | None = Field(default=None, ge=0, le=120)
+    bio: str | None = Field(default=None, max_length=1000)
+    city: str | None = Field(default=None, max_length=120)
+    experience_years: int | None = Field(default=None, ge=0, le=80)
 
     @field_validator("slug")
     @classmethod
@@ -40,5 +43,9 @@ class ProfileOut(BaseModel):
     default_duration_min: int
     buffer_min: int
     telegram_connected: bool
+    photo_url: str | None
+    bio: str | None
+    city: str | None
+    experience_years: int | None
 
     model_config = {"from_attributes": True}

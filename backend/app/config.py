@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_bot_username: str = "booking_platform_dev_bot"
     cors_origins: str = "http://localhost:5173"  # origins через запятую
+    uploads_dir: str = "uploads"
+    public_base_url: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(env_file=".env", env_prefix="BOOKING_")
 

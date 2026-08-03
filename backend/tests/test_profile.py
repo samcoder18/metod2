@@ -117,3 +117,48 @@ def test_profile_duration_bounds(client):
     assert r.status_code == 200
     assert r.json()["buffer_min"] == 0
     assert r.json()["default_duration_min"] == 5
+
+
+def test_profile_update_new_fields(client, db):
+    h = auth_headers(client)
+    r = client.patch("/me/profile", json={
+        "bio": "Массажист с 10-летним стажем",
+        "city": "Москва",
+        "experience_years": 10,
+    }, headers=h)
+    assert r.status_code == 200
+    data = r.json()
+    assert data["bio"].startswith("Массажист")
+    assert data["city"] == "Москва"
+    assert data["experience_years"] == 10
+    # null = не менять
+    r2 = client.patch("/me/profile", json={"bio": None}, headers=h)
+    assert r2.json()["bio"].startswith("Массажист")
+
+
+def test_profile_photo_upload(client, db, tmp_path, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "uploads_dir", str(tmp_path))
+    h = auth_headers(client)
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (800, 600), (200, 150, 100)).save(buf, "PNG")
+    buf.seek(0)
+    r = client.post("/me/profile/photo", files={"file": ("photo.png", buf, "image/png")}, headers=h)
+    assert r.status_code == 200
+    assert r.json()["photo_url"].startswith("/uploads/m")
+    # файл сохранён и уменьшен до 512px
+    files = list(tmp_path.iterdir())
+    assert len(files) == 1
+    img = Image.open(files[0])
+    assert max(img.size) <= 512
+    assert img.format == "WEBP"
+
+
+def test_profile_photo_invalid_type(client, db):
+    h = auth_headers(client)
+    r = client.post("/me/profile/photo",
+                    files={"file": ("x.txt", b"hello", "text/plain")}, headers=h)
+    assert r.status_code == 422
+    assert r.json()["detail"] == "invalid_image"

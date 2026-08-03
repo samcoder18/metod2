@@ -14,6 +14,7 @@ import SettingsPage from "./pages/cabinet/SettingsPage";
 import PrivacyPage from "./pages/PrivacyPage";
 import ManageBookingPage from "./pages/public/ManageBookingPage";
 import PublicMasterPage from "./pages/public/PublicMasterPage";
+import ReviewPage from "./pages/public/ReviewPage";
 
 export function RequireAuth({ children }: { children: React.ReactElement }) {
   const { profile, loading } = useAuth();
@@ -45,6 +46,7 @@ export default function App() {
           {/* /:slug до catch-all: статические сегменты React Router ранжирует выше */}
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/booking/:token" element={<ManageBookingPage />} />
+          <Route path="/:slug/review/:token" element={<ReviewPage />} />
           <Route path="/:slug" element={<PublicMasterPage />} />
           <Route path="*" element={<Navigate to="/app/calendar" replace />} />
         </Routes>

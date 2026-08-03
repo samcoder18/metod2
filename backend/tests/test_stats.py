@@ -22,7 +22,8 @@ def _make_master(db, email="oleg@example.com"):
 def _add_booking(db, master, client_obj, service, starts_at, status="confirmed"):
     b = Booking(
         master_id=master.id, client_id=client_obj.id, service_id=service.id,
-        starts_at=starts_at, status=status, source="self",
+        # SQLite хранит naive datetime — приводим к UTC, как в боевом коде
+        starts_at=starts_at.astimezone(timezone.utc), status=status, source="self",
         manage_token=f"tok-{starts_at.timestamp()}-{client_obj.id}",
     )
     db.add(b)
@@ -127,3 +128,47 @@ def test_stats_tenant_isolation(client, db):
     assert data["week"]["bookings_count"] == 0
     assert data["week"]["revenue_rub"] == 0
     assert data["pending_requests"] == 0
+
+
+def test_free_windows_endpoint(client, db):
+    h, master, service = _setup(db, client)
+    now = datetime.now(timezone.utc)
+    today = now.astimezone(TZ).date()
+    cl = Client(master_id=master.id, name="Анна", phone="+7999", consents=[])
+    db.add(cl)
+    db.commit()
+    # запись на весь рабочий день завтра → окон нет
+    tomorrow = today + timedelta(days=1)
+    start = datetime.combine(tomorrow, datetime.min.time(), tzinfo=TZ) + timedelta(hours=8)
+    for i in range(12):
+        _add_booking(db, master, cl, service, start + timedelta(hours=i))
+    r = client.get(f"/me/free-windows?date={tomorrow.isoformat()}", headers=h)
+    assert r.status_code == 200
+    assert r.json() == {"date": tomorrow.isoformat(), "windows": []}
+
+
+def test_free_windows_time_off(client, db):
+    h, master, _ = _setup(db, client)
+    today = datetime.now(timezone.utc).astimezone(TZ).date()
+    db.add(TimeOff(master_id=master.id, date=today + timedelta(days=2)))
+    db.commit()
+    r = client.get(f"/me/free-windows?date={(today + timedelta(days=2)).isoformat()}", headers=h)
+    assert r.json()["windows"] == []
+
+
+def test_free_windows_tenant_isolation(client, db):
+    h, master, service = _setup(db, client)
+    today = datetime.now(timezone.utc).astimezone(TZ).date()
+    tomorrow = today + timedelta(days=1)
+    cl = Client(master_id=master.id, name="Анна", phone="+7999", consents=[])
+    db.add(cl)
+    db.commit()
+    # у первого мастера завтра весь день занят
+    start = datetime.combine(tomorrow, datetime.min.time(), tzinfo=TZ) + timedelta(hours=8)
+    for i in range(12):
+        _add_booking(db, master, cl, service, start + timedelta(hours=i))
+    # у второго мастера (без записей) окна есть
+    h2 = auth_headers(client, email="other@example.com")
+    _make_master(db, email="other@example.com")
+    r = client.get(f"/me/free-windows?date={tomorrow.isoformat()}", headers=h2)
+    assert r.json()["windows"] == [["08:00", "20:00"]]

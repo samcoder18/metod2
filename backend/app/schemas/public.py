@@ -17,6 +17,7 @@ class PublicServiceOut(BaseModel):
     name: str
     duration_min: int
     price_rub: int
+    description: str | None
 
     model_config = {"from_attributes": True}
 
@@ -26,6 +27,12 @@ class PublicMasterOut(BaseModel):
     slug: str
     timezone: str
     buffer_min: int
+    photo_url: str | None
+    bio: str | None
+    city: str | None
+    experience_years: int | None
+    rating_avg: float | None
+    reviews_count: int
     services: list[PublicServiceOut]
 
 

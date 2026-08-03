@@ -71,3 +71,19 @@ def test_slots_time_off_day(client):
     client.post("/me/time-off", json={"date": day, "reason": "отпуск"}, headers=h)
     r = client.get(f"/public/anna/slots?date={day}&service_id={sid}")
     assert r.json()["slots"] == []
+
+
+def test_public_master_has_profile_and_service_description(client, db):
+    h = setup_master(client)
+    sid = add_service(client, h, name="Массаж", duration=60, price=3000)
+    client.patch(f"/me/services/{sid}", json={"description": "Расслабляющий"}, headers=h)
+    client.patch("/me/profile", json={"bio": "О себе", "city": "Москва",
+                                      "experience_years": 7}, headers=h)
+    r = client.get("/public/anna")
+    data = r.json()
+    assert data["bio"] == "О себе"
+    assert data["city"] == "Москва"
+    assert data["experience_years"] == 7
+    assert data["services"][0]["description"] == "Расслабляющий"
+    assert data["rating_avg"] is None
+    assert data["reviews_count"] == 0

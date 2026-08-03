@@ -101,3 +101,16 @@ def test_delete_service_with_bookings_409(client, db):
 
     r = client.delete(f"/me/services/{sid}", headers=h)
     assert r.status_code == 409
+
+
+def test_service_description_roundtrip(client, db):
+    h = auth_headers(client)
+    r = client.post("/me/services", json={
+        "name": "Массаж", "duration_min": 60, "price_rub": 3000,
+        "description": "Классический шведский массаж всего тела",
+    }, headers=h)
+    assert r.status_code == 201
+    sid = r.json()["id"]
+    assert r.json()["description"].startswith("Классический")
+    r2 = client.patch(f"/me/services/{sid}", json={"description": "Обновлённое"}, headers=h)
+    assert r2.json()["description"] == "Обновлённое"

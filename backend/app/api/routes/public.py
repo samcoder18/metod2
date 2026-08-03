@@ -92,6 +92,12 @@ def read_public_master(slug: str, db: Session = Depends(get_db)):
         slug=master.slug,
         timezone=master.timezone,
         buffer_min=master.buffer_min,
+        photo_url=master.photo_url,
+        bio=master.bio,
+        city=master.city,
+        experience_years=master.experience_years,
+        rating_avg=None,  # TODO Task 4: агрегат published-отзывов
+        reviews_count=0,  # TODO Task 4: агрегат published-отзывов
         services=[PublicServiceOut.model_validate(s) for s in services],
     )
 

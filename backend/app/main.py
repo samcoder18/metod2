@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, bookings, clients, me, public
+from app.api.routes import auth, bookings, clients, me, public, stats
 from app.config import settings
 
 app = FastAPI(title="Booking Platform API")
@@ -25,3 +25,4 @@ app.include_router(me.router)
 app.include_router(public.router)
 app.include_router(bookings.router)
 app.include_router(clients.router)
+app.include_router(stats.router)

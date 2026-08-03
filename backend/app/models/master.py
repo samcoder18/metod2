@@ -16,6 +16,10 @@ class Master(Base):
     timezone: Mapped[str] = mapped_column(String(64), default="Europe/Moscow")
     default_duration_min: Mapped[int] = mapped_column(Integer, default=60)
     buffer_min: Mapped[int] = mapped_column(Integer, default=10)
+    photo_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    bio: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    experience_years: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     @property
     def telegram_connected(self) -> bool:

@@ -40,3 +40,39 @@ def test_create_full_graph(db):
     assert db.get(Booking, booking.id).source == "self"
     assert db.get(Reminder, reminder.id).status == "pending"
     assert db.get(Client, client.id).telegram_id is None
+
+
+def test_review_model_defaults(db):
+    from app.models import Review
+    master = Master(email="r@example.com", password_hash="x")
+    db.add(master)
+    db.commit()
+    service = Service(master_id=master.id, name="М", duration_min=60, price_rub=100,
+                      description="Описание")
+    db.add(service)
+    db.commit()
+    client_obj = Client(master_id=master.id, name="А", phone="+7", consents=[])
+    db.add(client_obj)
+    db.commit()
+    booking = Booking(master_id=master.id, client_id=client_obj.id, service_id=service.id,
+                      starts_at=datetime(2027, 1, 1, 10, 0, tzinfo=timezone.utc),
+                      status="done", source="self", manage_token="mt-1")
+    db.add(booking)
+    db.commit()
+    review = Review(master_id=master.id, booking_id=booking.id, client_name="Анна С.",
+                    token="tok-1")
+    db.add(review)
+    db.commit()
+    assert review.id is not None
+    assert review.status == "pending"
+    assert review.rating is None
+    assert review.submitted_at is None
+    assert service.description == "Описание"
+    # новые поля мастера
+    master.bio = "О себе"
+    master.city = "Москва"
+    master.experience_years = 5
+    master.photo_url = "/uploads/m1.webp"
+    db.commit()
+    db.refresh(master)
+    assert master.city == "Москва" and master.experience_years == 5

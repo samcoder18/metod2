@@ -12,3 +12,4 @@ class Service(Base):
     name: Mapped[str] = mapped_column(String(255))
     duration_min: Mapped[int] = mapped_column(Integer)
     price_rub: Mapped[int] = mapped_column(Integer, default=0)
+    description: Mapped[str | None] = mapped_column(String(1000), nullable=True)

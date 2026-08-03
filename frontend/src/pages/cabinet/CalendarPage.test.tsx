@@ -25,6 +25,7 @@ const BOOKINGS = [
 function setupApi(overrides: Record<string, unknown> = {}) {
   mockApi({
     "GET /me/bookings": BOOKINGS,
+    "GET /me/free-windows": { date: TODAY, windows: [] },
     "GET /me": MASTER,
     ...overrides,
   });
@@ -79,4 +80,36 @@ test("неделя: чипы по колонкам дней", async () => {
   renderWithRouter(<App />, ["/app/calendar"]);
   await userEvent.click(await screen.findByRole("button", { name: "Неделя" }));
   expect((await screen.findAllByText("Анна")).length).toBeGreaterThan(0);
+});
+
+test("показывает свободные окна дня", async () => {
+  mockApi({
+    "GET /me/bookings": [],
+    "GET /me/free-windows": { date: TODAY, windows: [["14:00", "15:30"]] },
+    "GET /me": MASTER,
+  });
+  localStorage.setItem("bp_access_token", "a");
+  localStorage.setItem("bp_refresh_token", "r");
+  renderWithRouter(<App />, ["/app/calendar"]);
+  expect(await screen.findByText(/Свободно 14:00–15:30/)).toBeInTheDocument();
+});
+
+test("в недельном виде у чипов цветовая точка статуса", async () => {
+  const soon = new Date(Date.now() + 2 * 3600_000).toISOString();
+  mockApi({
+    "GET /me/bookings": [
+      {
+        id: 1, starts_at: soon, status: "pending", source: "self",
+        client: { id: 1, name: "Анна", phone: "+7999" },
+        service: { id: 1, name: "Массаж", duration_min: 60 },
+      },
+    ],
+    "GET /me/free-windows": { date: TODAY, windows: [] },
+    "GET /me": MASTER,
+  });
+  localStorage.setItem("bp_access_token", "a");
+  localStorage.setItem("bp_refresh_token", "r");
+  renderWithRouter(<App />, ["/app/calendar"]);
+  await userEvent.click(await screen.findByRole("button", { name: "Неделя" }));
+  expect(await screen.findByTestId("status-dot-pending")).toBeInTheDocument();
 });

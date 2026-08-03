@@ -24,6 +24,7 @@ function setupApi(bookingResponse?: unknown) {
     "GET /me/services": [{ id: 1, name: "Массаж", duration_min: 60, price_rub: 3000 }],
     "GET /me/clients": [{ id: 5, name: "Анна", phone: "+79001111111", telegram_connected: false, visits: 3, last_visit: null }],
     "GET /public/anna/slots": { date: toApiDate(new Date()), slots: ["10:00", "11:00"] },
+    "GET /me/free-windows": { date: toApiDate(new Date()), windows: [] },
     "GET /me": MASTER,
     "POST /me/bookings": bookingResponse ?? {
       id: 9, starts_at: "2026-08-03T07:00:00Z", status: "confirmed", source: "master",

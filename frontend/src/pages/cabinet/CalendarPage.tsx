@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 
 import { api, ApiError } from "../../api/client";
-import type { BookingOut } from "../../api/types";
+import type { BookingOut, FreeWindowsOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { BookingCard } from "../../components/ui/BookingCard";
 import { BottomSheet } from "../../components/ui/BottomSheet";
@@ -28,6 +28,7 @@ export default function CalendarPage() {
   const [mode, setMode] = useState<"day" | "week">("day");
   const [date, setDate] = useState(new Date());
   const [bookings, setBookings] = useState<BookingOut[] | null>(null);
+  const [windows, setWindows] = useState<[string, string][]>([]);
   const [selected, setSelected] = useState<BookingOut | null>(null);
   const [doneMode, setDoneMode] = useState(false);
   const [noteText, setNoteText] = useState("");
@@ -48,6 +49,11 @@ export default function CalendarPage() {
         setBookings([]);
         toast("Не удалось загрузить записи", "error");
       });
+    if (mode === "day") {
+      api<FreeWindowsOut>(`/me/free-windows?date=${toApiDate(date)}`)
+        .then((r) => { if (!cancelled) setWindows(r.windows); })
+        .catch(() => { if (!cancelled) setWindows([]); });
+    }
     return () => { cancelled = true; };
   }, [mode, date, toast]);
 
@@ -109,6 +115,11 @@ export default function CalendarPage() {
               </motion.div>
             ))}
           </motion.div>
+          {mode === "day" && windows.length > 0 && (
+            <p className="text-sm text-secondary py-3">
+              Свободно {windows.map(([s, e]) => `${s}–${e}`).join(" · ")}
+            </p>
+          )}
           {bookings.length === 0 && (
             <Empty
               text="Записей нет"
@@ -217,6 +228,14 @@ export default function CalendarPage() {
   );
 }
 
+const STATUS_DOT: Record<string, string> = {
+  pending: "bg-accent",
+  confirmed: "bg-sage",
+  done: "bg-secondary",
+  cancelled: "bg-cancelled",
+  no_show: "bg-terra",
+};
+
 function WeekView({
   date,
   bookings,
@@ -250,9 +269,15 @@ function WeekView({
               <button
                 key={b.id}
                 onClick={() => onSelect(b)}
-                className="block w-full text-left px-1 py-0.5 mb-0.5 bg-raised rounded-sm truncate"
+                className="flex items-center gap-1 w-full text-left px-1 py-0.5 mb-0.5 bg-raised rounded-sm"
               >
-                <span>{fmtTime(b.starts_at, tz)}</span> {b.client.name}
+                <span
+                  data-testid={`status-dot-${b.status}`}
+                  className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT[b.status] ?? "bg-secondary"}`}
+                />
+                <span className="truncate">
+                  <span>{fmtTime(b.starts_at, tz)}</span> {b.client.name}
+                </span>
               </button>
             ))}
           </div>

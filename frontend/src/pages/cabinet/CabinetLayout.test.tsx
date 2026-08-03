@@ -20,7 +20,7 @@ beforeEach(() => {
   localStorage.setItem("bp_refresh_token", "r");
 });
 
-test("навигация: 4 пункта, бейдж pending на «Заявках»", async () => {
+test("навигация: 5 пунктов, бейдж pending на «Заявках»", async () => {
   mockApi({
     "GET /me/bookings": [
       { id: 1, starts_at: "2026-08-03T07:00:00Z", status: "pending", source: "self",
@@ -30,10 +30,11 @@ test("навигация: 4 пункта, бейдж pending на «Заявка
         client: { id: 2, name: "Борис", phone: "+7901" },
         service: { id: 1, name: "Массаж", duration_min: 60 } },
     ],
+    "GET /me/free-windows": { date: "2026-08-03", windows: [] },
     "GET /me": MASTER,
   });
   renderWithRouter(<App />, ["/app/calendar"]);
-  for (const name of ["Календарь", "Заявки", "Клиенты", "Настройки"]) {
+  for (const name of ["Обзор", "Календарь", "Заявки", "Клиенты", "Настройки"]) {
     // десктопный sidebar и мобильный bottom-nav рендерятся одновременно (jsdom не скрывает)
     expect((await screen.findAllByRole("link", { name: new RegExp(name) })).length).toBeGreaterThan(0);
   }
@@ -41,7 +42,7 @@ test("навигация: 4 пункта, бейдж pending на «Заявка
 });
 
 test("показывает иконки в навигации и профиль мастера внизу sidebar", async () => {
-  mockApi({ "GET /me/bookings": [], "GET /me": MASTER });
+  mockApi({ "GET /me/bookings": [], "GET /me/free-windows": { date: "2026-08-03", windows: [] }, "GET /me": MASTER });
   renderWithRouter(<App />, ["/app/calendar"]);
   const sidebar = await screen.findByTestId("sidebar");
   expect(within(sidebar).getByTestId("nav-icon-calendar")).toBeInTheDocument();

@@ -85,6 +85,32 @@ test("показывает дефицит мест когда слотов ма�
   expect(await screen.findByText(/Осталось 2 места/)).toBeInTheDocument();
 });
 
+test("показывает опубликованные отзывы на шаге услуг", async () => {
+  // «GET /public/anna/reviews» до «GET /public/anna»: mockApi матчит по startsWith.
+  mockApi({
+    "GET /public/anna/reviews": [
+      { name: "Анна С.", rating: 5, text: "Чудесно!", created_at: "2026-08-01T10:00:00Z" },
+    ],
+    "GET /public/anna/slots": { slots: ["10:00", "11:00"] },
+    "GET /public/anna": MASTER,
+  });
+  renderPage();
+  expect(await screen.findByText("Анна С.")).toBeInTheDocument();
+  expect(screen.getByText("★★★★★")).toBeInTheDocument();
+  expect(screen.getByText("Чудесно!")).toBeInTheDocument();
+});
+
+test("без отзывов блок не рендерится", async () => {
+  mockApi({
+    "GET /public/anna/reviews": [],
+    "GET /public/anna/slots": { slots: ["10:00", "11:00"] },
+    "GET /public/anna": MASTER,
+  });
+  renderPage();
+  await screen.findByText("Классический");
+  expect(screen.queryByText("Отзывы")).not.toBeInTheDocument();
+});
+
 test("описание услуги раскрывается по кнопке «подробнее»", async () => {
   renderPage();
   await screen.findByText("Классический");

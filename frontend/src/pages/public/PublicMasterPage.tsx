@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 
 import { api } from "../../api/client";
 import type {
-  BookingCreatedOut, PublicMasterOut, PublicServiceOut,
+  BookingCreatedOut, PublicMasterOut, PublicReviewOut, PublicServiceOut,
 } from "../../api/types";
 import { Empty } from "../../components/ui/Empty";
 import { ChevronLeftIcon } from "../../components/ui/icons";
@@ -26,6 +26,7 @@ export default function PublicMasterPage() {
   const [date, setDate] = useState<Date>(new Date());
   const [time, setTime] = useState<string | null>(null);
   const [created, setCreated] = useState<BookingCreatedOut | null>(null);
+  const [reviews, setReviews] = useState<PublicReviewOut[] | null>(null);
   const dirRef = useRef(1); // 1 — вперёд по воронке, -1 — назад (для анимаций переходов)
 
   function goBack() {
@@ -45,6 +46,9 @@ export default function PublicMasterPage() {
     api<PublicMasterOut>(`/public/${slug}`, { auth: false })
       .then((m) => { if (!cancelled) setMaster(m); })
       .catch(() => { if (!cancelled) setNotFound(true); }); // сеть/прочее — тот же экран в MVP
+    api<PublicReviewOut[]>(`/public/${slug}/reviews`, { auth: false })
+      .then((r) => { if (!cancelled) setReviews(r); })
+      .catch(() => {}); // отзывы необязательны — ошибку глушим
     return () => { cancelled = true; };
   }, [slug]);
 
@@ -170,6 +174,22 @@ export default function PublicMasterPage() {
           )}
         </motion.div>
       </AnimatePresence>
+      {step === "services" && reviews && reviews.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-[11px] uppercase tracking-brand text-secondary mb-3">Отзывы</h2>
+          <div className="space-y-3">
+            {reviews.map((r, i) => (
+              <div key={i} className="p-4 bg-surface border border-border rounded-card">
+                <div className="flex items-baseline justify-between mb-1">
+                  <span className="text-sm">{r.name}</span>
+                  <span className="text-accent text-sm">{"★".repeat(r.rating)}</span>
+                </div>
+                {r.text && <p className="text-sm text-secondary">{r.text}</p>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

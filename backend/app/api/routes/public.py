@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 from app.core import notifications
 from app.core.ratelimit import booking_limiter
 from app.core.slots import ACTIVE_STATUSES, as_utc, compute_slots
+from app.core.text import short_name
 from app.db import get_db
-from app.models import Booking, Client, Master, Service, TimeOff, WorkingHours
+from app.models import Booking, Client, Master, Review, Service, TimeOff, WorkingHours
 from app.schemas.public import (
     BookingCreatedOut,
     BookingIn,
@@ -20,6 +21,7 @@ from app.schemas.public import (
     PublicServiceOut,
     SlotsOut,
 )
+from app.schemas.review import PublicReviewOut
 
 router = APIRouter(prefix="/public")
 
@@ -87,6 +89,12 @@ def read_public_master(slug: str, db: Session = Depends(get_db)):
     services = db.scalars(
         select(Service).where(Service.master_id == master.id).order_by(Service.id)
     ).all()
+    published = db.scalars(
+        select(Review.rating).where(
+            Review.master_id == master.id, Review.status == "published"
+        )
+    ).all()
+    rating_avg = round(sum(published) / len(published), 1) if published else None
     return PublicMasterOut(
         practice_name=master.practice_name,
         slug=master.slug,
@@ -96,10 +104,30 @@ def read_public_master(slug: str, db: Session = Depends(get_db)):
         bio=master.bio,
         city=master.city,
         experience_years=master.experience_years,
-        rating_avg=None,  # TODO Task 4: агрегат published-отзывов
-        reviews_count=0,  # TODO Task 4: агрегат published-отзывов
+        rating_avg=rating_avg,
+        reviews_count=len(published),
         services=[PublicServiceOut.model_validate(s) for s in services],
     )
+
+
+@router.get("/{slug}/reviews", response_model=list[PublicReviewOut])
+def list_public_reviews(slug: str, db: Session = Depends(get_db)):
+    master = get_master_by_slug(db, slug)
+    reviews = db.scalars(
+        select(Review)
+        .where(Review.master_id == master.id, Review.status == "published")
+        .order_by(Review.created_at.desc())
+        .limit(3)
+    ).all()
+    return [
+        PublicReviewOut(
+            name=short_name(r.client_name),
+            rating=r.rating,
+            text=r.text,
+            created_at=as_utc(r.created_at),
+        )
+        for r in reviews
+    ]
 
 
 @router.get("/{slug}/slots", response_model=SlotsOut)

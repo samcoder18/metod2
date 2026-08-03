@@ -38,6 +38,7 @@ export default function CalendarPage() {
 
   const load = useCallback(() => {
     setBookings(null);
+    setWindows([]);
     const from = mode === "day" ? date : mondayOf(date);
     const to = new Date(from);
     to.setDate(to.getDate() + (mode === "day" ? 0 : 6));

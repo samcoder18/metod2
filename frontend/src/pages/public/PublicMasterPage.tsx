@@ -9,6 +9,7 @@ import type {
 import { Empty } from "../../components/ui/Empty";
 import { ChevronLeftIcon } from "../../components/ui/icons";
 import { Skeleton } from "../../components/ui/Skeleton";
+import { plural } from "../../lib/format";
 import { ServicesStep } from "./ServicesStep";
 import { DateTimeStep } from "./DateTimeStep";
 import { FormStep } from "./FormStep";
@@ -80,9 +81,41 @@ export default function PublicMasterPage() {
       <p className="text-[11px] uppercase tracking-brand text-secondary mb-2">
         Шаг {stepNum} из 4
       </p>
-      <h1 className="font-tenor text-display mb-8">
+      <h1 className="font-tenor text-display mb-2">
         {master.practice_name ?? master.slug}
       </h1>
+      {step === "services" && (
+        <div className="mb-8">
+          <div className="flex items-center gap-4 mb-4">
+            {master.photo_url && (
+              <img
+                src={master.photo_url}
+                alt={master.practice_name ?? master.slug}
+                className="w-20 h-20 rounded-full object-cover border border-border"
+              />
+            )}
+            <div className="text-sm text-secondary space-y-0.5">
+              {master.city && <p>{master.city}</p>}
+              {master.experience_years != null && (
+                <p>
+                  Стаж {master.experience_years}{" "}
+                  {plural(master.experience_years, "год", "года", "лет")}
+                </p>
+              )}
+              {master.rating_avg != null && (
+                <p className="text-accent">
+                  ★ {String(master.rating_avg).replace(".", ",")} · {master.reviews_count}{" "}
+                  {plural(master.reviews_count, "отзыв", "отзыва", "отзывов")}
+                </p>
+              )}
+            </div>
+          </div>
+          {master.bio && (
+            <p className="font-cormorant italic text-xl text-secondary">{master.bio}</p>
+          )}
+        </div>
+      )}
+      {step !== "services" && <div className="mb-6" />}
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={step}

@@ -11,9 +11,15 @@ const MASTER = {
   slug: "anna",
   timezone: "Europe/Moscow",
   buffer_min: 15,
+  photo_url: "/uploads/m1.webp",
+  bio: "Сертифицированный массажист. Работаю с телом мягко и точно.",
+  city: "Москва",
+  experience_years: 8,
+  rating_avg: 4.8,
+  reviews_count: 12,
   services: [
-    { id: 1, name: "Классический", duration_min: 60, price_rub: 3000 },
-    { id: 2, name: "Спортивный", duration_min: 90, price_rub: 4500 },
+    { id: 1, name: "Классический", duration_min: 60, price_rub: 3000, description: "Снимает напряжение" },
+    { id: 2, name: "Спортивный", duration_min: 90, price_rub: 4500, description: null },
   ],
 };
 
@@ -61,4 +67,28 @@ test("на шаге услуг кнопки «Назад» нет", async () => 
   renderPage();
   await screen.findByText("Классический");
   expect(screen.queryByRole("button", { name: "Назад" })).not.toBeInTheDocument();
+});
+
+test("показывает hero: фото, био, город, стаж, рейтинг", async () => {
+  renderPage();
+  expect(await screen.findByText("Сертифицированный массажист. Работаю с телом мягко и точно.")).toBeInTheDocument();
+  expect(screen.getByText(/Москва/)).toBeInTheDocument();
+  expect(screen.getByText(/8 лет/)).toBeInTheDocument();
+  expect(screen.getByText(/4,8/)).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Студия Анны" })).toHaveAttribute("src", "/uploads/m1.webp");
+});
+
+test("показывает дефицит мест когда слотов мало", async () => {
+  renderPage();
+  await userEvent.click(await screen.findByText("Классический"));
+  // мок slots: 2 слота → подпись «Осталось 2 места»
+  expect(await screen.findByText(/Осталось 2 места/)).toBeInTheDocument();
+});
+
+test("описание услуги раскрывается по кнопке «подробнее»", async () => {
+  renderPage();
+  await screen.findByText("Классический");
+  expect(screen.queryByText("Снимает напряжение")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: /подробнее/i }));
+  expect(await screen.findByText("Снимает напряжение")).toBeInTheDocument();
 });

@@ -5,7 +5,7 @@ import type { PublicServiceOut, SlotsOut } from "../../api/types";
 import { CalendarStrip } from "../../components/ui/CalendarStrip";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { SlotPill } from "../../components/ui/SlotPill";
-import { toApiDate } from "../../lib/format";
+import { toApiDate, plural } from "../../lib/format";
 
 export function DateTimeStep({
   slug,
@@ -46,11 +46,18 @@ export function DateTimeStep({
           На этот день мест нет
         </p>
       ) : (
-        <div className="grid grid-cols-4 gap-2 mt-4">
-          {slots.map((t) => (
-            <SlotPill key={t} time={t} selected={time === t} onSelect={onTime} />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-4 gap-2 mt-4">
+            {slots.map((t) => (
+              <SlotPill key={t} time={t} selected={time === t} onSelect={onTime} />
+            ))}
+          </div>
+          {slots.length <= 5 && (
+            <p className="text-sm text-accent mt-3">
+              Осталось {slots.length} {plural(slots.length, "место", "места", "мест")}
+            </p>
+          )}
+        </>
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import { fmtDate, fmtDateTime, fmtPrice, formatPhone, minutesToHHMM } from "./format";
+import { fmtDate, fmtDateTime, fmtPrice, formatPhone, minutesToHHMM, plural } from "./format";
 
 test("minutesToHHMM", () => {
   expect(minutesToHHMM(600)).toBe("10:00");
@@ -23,4 +23,15 @@ test("fmtDateTime в таймзоне мастера", () => {
 
 test("fmtDate без времени", () => {
   expect(fmtDate("2026-08-03T07:00:00Z", "Europe/Moscow")).toBe("3 августа");
+});
+
+test("plural — русские плюрали (one/few/many)", () => {
+  expect(plural(1, "место", "места", "мест")).toBe("место");
+  expect(plural(2, "место", "места", "мест")).toBe("места");
+  expect(plural(4, "место", "места", "мест")).toBe("места");
+  expect(plural(5, "место", "места", "мест")).toBe("мест");
+  expect(plural(11, "место", "места", "мест")).toBe("мест");
+  expect(plural(12, "место", "места", "мест")).toBe("мест");
+  expect(plural(21, "место", "места", "мест")).toBe("место");
+  expect(plural(8, "год", "года", "лет")).toBe("лет");
 });

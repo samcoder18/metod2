@@ -1,9 +1,11 @@
+from datetime import timedelta
+
 from sqlalchemy import select
 
 from app.core import notifications
 from app.models import Booking, Reminder
 from tests.test_profile import auth_headers
-from tests.test_public import add_service, setup_master
+from tests.test_public import add_service, future_weekday, setup_master
 
 
 def setup_bookable(client):
@@ -18,7 +20,7 @@ def setup_bookable(client):
 
 def create_by_master(client, h, sid, time_str="10:00", **extra):
     payload = {
-        "service_id": sid, "date": "2026-08-03", "time": time_str,
+        "service_id": sid, "date": future_weekday(0).isoformat(), "time": time_str,
         "name": "Анна", "phone": "+79001111111",
     }
     payload.update(extra)
@@ -62,7 +64,7 @@ def test_master_create_foreign_service_404(client):
     h2 = auth_headers(client, email="other@example.com")
     r = client.post(
         "/me/bookings",
-        json={"service_id": sid, "date": "2026-08-03", "time": "10:00",
+        json={"service_id": sid, "date": future_weekday(0).isoformat(), "time": "10:00",
               "name": "X", "phone": "+79000000000"},
         headers=h2,
     )
@@ -80,18 +82,22 @@ def test_list_bookings_isolation_and_filter(client):
 
 def test_list_bookings_date_filters(client):
     h, sid = setup_bookable(client)
-    create_by_master(client, h, sid)  # 03.08.2026 10:00 МСК
-    r = client.get("/me/bookings?date_from=2026-08-03&date_to=2026-08-03", headers=h)
+    create_by_master(client, h, sid)  # будущий понедельник, 10:00 МСК
+    day = future_weekday(0)
+    next_day = (day + timedelta(days=1)).isoformat()
+    prev_day = (day - timedelta(days=1)).isoformat()
+    day = day.isoformat()
+    r = client.get(f"/me/bookings?date_from={day}&date_to={day}", headers=h)
     assert len(r.json()) == 1
-    assert client.get("/me/bookings?date_from=2026-08-04", headers=h).json() == []
-    assert client.get("/me/bookings?date_to=2026-08-02", headers=h).json() == []
+    assert client.get(f"/me/bookings?date_from={next_day}", headers=h).json() == []
+    assert client.get(f"/me/bookings?date_to={prev_day}", headers=h).json() == []
 
 
 def book_pending(client, h, sid, time_str="10:00"):
     """Публичная заявка pending от slug-мастера anna."""
     r = client.post(
         "/public/anna/bookings",
-        json={"service_id": sid, "date": "2026-08-03", "time": time_str,
+        json={"service_id": sid, "date": future_weekday(0).isoformat(), "time": time_str,
               "name": "Анна", "phone": "+79001111111", "consent_pdn": True},
     )
     assert r.status_code == 201

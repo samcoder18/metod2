@@ -2,6 +2,7 @@ import pytest
 
 from app.core import notifications
 from app.core.ratelimit import booking_limiter
+from tests.test_public import future_weekday
 from tests.test_public_booking import book, setup_bookable
 
 
@@ -42,7 +43,7 @@ def test_manage_cancel(client, monkeypatch):
     # слот освободился: снова можно записаться на то же время
     r = client.post(
         "/public/anna/bookings",
-        json={"service_id": sid, "date": "2026-08-03", "time": "10:00",
+        json={"service_id": sid, "date": future_weekday(0).isoformat(), "time": "10:00",
               "name": "Борис", "phone": "+79003333333", "consent_pdn": True},
     )
     assert r.status_code == 201

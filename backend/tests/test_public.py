@@ -1,4 +1,14 @@
+from datetime import date, timedelta
+
 from tests.test_profile import auth_headers
+
+
+def future_weekday(weekday: int = 0) -> date:
+    """Ближайший будущий день с заданным weekday (0=пн), минимум завтра."""
+    d = date.today() + timedelta(days=1)
+    while d.weekday() != weekday:
+        d += timedelta(days=1)
+    return d
 
 
 def setup_master(client, slug="anna"):
@@ -32,7 +42,7 @@ def test_public_master_returns_services(client):
 def test_slots_empty_without_schedule(client):
     h = setup_master(client)
     sid = add_service(client, h)
-    r = client.get(f"/public/anna/slots?date=2026-08-03&service_id={sid}")
+    r = client.get(f"/public/anna/slots?date={future_weekday(0).isoformat()}&service_id={sid}")
     assert r.status_code == 200
     assert r.json()["slots"] == []
 
@@ -41,7 +51,7 @@ def test_slots_with_schedule(client):
     h = setup_master(client)
     sid = add_service(client, h)
     client.put("/me/schedule", json=[{"weekday": 0, "start_min": 600, "end_min": 720}], headers=h)
-    r = client.get(f"/public/anna/slots?date=2026-08-03&service_id={sid}")
+    r = client.get(f"/public/anna/slots?date={future_weekday(0).isoformat()}&service_id={sid}")
     assert r.json()["slots"] == ["10:00", "10:30", "11:00"]
 
 
@@ -49,7 +59,7 @@ def test_slots_foreign_service_404(client):
     h1 = setup_master(client)
     sid = add_service(client, h1)
     setup_master(client, slug="boris")
-    r = client.get(f"/public/boris/slots?date=2026-08-03&service_id={sid}")
+    r = client.get(f"/public/boris/slots?date={future_weekday(0).isoformat()}&service_id={sid}")
     assert r.status_code == 404
 
 
@@ -57,6 +67,7 @@ def test_slots_time_off_day(client):
     h = setup_master(client)
     sid = add_service(client, h)
     client.put("/me/schedule", json=[{"weekday": 0, "start_min": 600, "end_min": 720}], headers=h)
-    client.post("/me/time-off", json={"date": "2026-08-03", "reason": "отпуск"}, headers=h)
-    r = client.get(f"/public/anna/slots?date=2026-08-03&service_id={sid}")
+    day = future_weekday(0).isoformat()
+    client.post("/me/time-off", json={"date": day, "reason": "отпуск"}, headers=h)
+    r = client.get(f"/public/anna/slots?date={day}&service_id={sid}")
     assert r.json()["slots"] == []

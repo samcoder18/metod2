@@ -2,7 +2,7 @@ import pytest
 
 from app.core import notifications
 from app.core.ratelimit import booking_limiter
-from tests.test_public import add_service, setup_master
+from tests.test_public import add_service, future_weekday, setup_master
 
 
 @pytest.fixture(autouse=True)
@@ -25,7 +25,7 @@ def setup_bookable(client):
 
 def book(client, sid, time_str="10:00", phone="+79001111111", **extra):
     payload = {
-        "service_id": sid, "date": "2026-08-03", "time": time_str,
+        "service_id": sid, "date": future_weekday(0).isoformat(), "time": time_str,
         "name": "Анна", "phone": phone, "consent_pdn": True,
     }
     payload.update(extra)

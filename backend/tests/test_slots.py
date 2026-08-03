@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 
-from app.core.slots import compute_slots
+from app.core.slots import compute_free_windows, compute_slots
 
 TZ = "Europe/Moscow"  # UTC+3
 WORK = [(0, 600, 720)]  # понедельник 10:00–12:00
@@ -44,3 +44,68 @@ def test_duration_must_fit_window():
     # услуга 90 мин в окно 10:00–12:00
     slots = compute_slots(TZ, 90, 10, WORK, set(), [], MONDAY, NOW)
     assert slots == ["10:00", "10:30"]
+
+
+def test_free_windows_empty_day():
+    # рабочее окно 10:00–18:00, записей нет → одно окно на весь день
+    windows = compute_free_windows(
+        "Europe/Moscow", 0, [(0, 600, 1080)], set(), [],
+        date(2026, 8, 3),  # понедельник
+        datetime(2026, 7, 31, 12, 0, tzinfo=timezone.utc),
+    )
+    assert windows == [("10:00", "18:00")]
+
+
+def test_free_windows_minus_bookings():
+    # записи 12:00–13:00 и 15:00–16:00 (buffer 0) → три окна
+    existing = [
+        (datetime(2026, 8, 3, 9, 0, tzinfo=timezone.utc), 60),   # 12:00–13:00 мск
+        (datetime(2026, 8, 3, 12, 0, tzinfo=timezone.utc), 60),  # 15:00–16:00 мск
+    ]
+    windows = compute_free_windows(
+        "Europe/Moscow", 0, [(0, 600, 1080)], set(), existing,
+        date(2026, 8, 3),
+        datetime(2026, 7, 31, 12, 0, tzinfo=timezone.utc),
+    )
+    assert windows == [("10:00", "12:00"), ("13:00", "15:00"), ("16:00", "18:00")]
+
+
+def test_free_windows_buffer_eats_window():
+    # buffer 10 мин: запись 12:00–13:00 занимает 12:00–13:10
+    existing = [(datetime(2026, 8, 3, 9, 0, tzinfo=timezone.utc), 60)]
+    windows = compute_free_windows(
+        "Europe/Moscow", 10, [(0, 600, 1080)], set(), existing,
+        date(2026, 8, 3),
+        datetime(2026, 7, 31, 12, 0, tzinfo=timezone.utc),
+    )
+    assert windows == [("10:00", "12:00"), ("13:10", "18:00")]
+
+
+def test_free_windows_time_off():
+    windows = compute_free_windows(
+        "Europe/Moscow", 0, [(0, 600, 1080)], {date(2026, 8, 3)}, [],
+        date(2026, 8, 3),
+        datetime(2026, 7, 31, 12, 0, tzinfo=timezone.utc),
+    )
+    assert windows == []
+
+
+def test_free_windows_today_clips_past():
+    # «сейчас» — 12:30 мск в тот же день → прошедшая часть обрезается
+    windows = compute_free_windows(
+        "Europe/Moscow", 0, [(0, 600, 1080)], set(), [],
+        date(2026, 8, 3),
+        datetime(2026, 8, 3, 9, 30, tzinfo=timezone.utc),  # 12:30 мск
+    )
+    assert windows == [("12:30", "18:00")]
+
+
+def test_free_windows_short_tail_dropped():
+    # запись 17:45–18:00 оставляет хвост < 30 мин → хвост отбрасывается
+    existing = [(datetime(2026, 8, 3, 14, 45, tzinfo=timezone.utc), 15)]  # 17:45 мск
+    windows = compute_free_windows(
+        "Europe/Moscow", 0, [(0, 600, 1080)], set(), existing,
+        date(2026, 8, 3),
+        datetime(2026, 7, 31, 12, 0, tzinfo=timezone.utc),
+    )
+    assert windows == [("10:00", "17:45")]

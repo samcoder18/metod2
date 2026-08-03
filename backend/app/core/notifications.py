@@ -84,6 +84,17 @@ def send_reminder(tg: httpx.Client, master: Master, booking: Booking,
     telegram.send_message(tg, client.telegram_id, text, markup)
 
 
+def send_review_request(tg: httpx.Client, master: Master, client: Client,
+                        review_url: str) -> None:
+    """Просьба об отзыве из воркера. Бросает TelegramError — воркер считает попытки.
+    152-ФЗ: минимум данных — без деталей визита."""
+    text = (
+        "Спасибо, что пришли! Будем рады короткому отзыву — "
+        f"это займёт минуту: {review_url}"
+    )
+    telegram.send_message(tg, client.telegram_id, text)
+
+
 def notify_master_reminder_failed(tg: httpx.Client, master: Master, booking: Booking,
                                   client: Client, service: Service) -> None:
     dt = fmt_dt(booking, master.timezone)

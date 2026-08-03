@@ -3,7 +3,7 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from app.core import notifications
-from app.models import Booking, Reminder
+from app.models import Booking, Client, Reminder, Review
 from tests.test_profile import auth_headers
 from tests.test_public import add_service, future_weekday, setup_master
 
@@ -188,3 +188,35 @@ def test_transitions_foreign_booking_404(client, db):
     h2 = auth_headers(client, email="other@example.com")
     for action in ("confirm", "cancel", "done", "no_show"):
         assert client.post(f"/me/bookings/{bid}/{action}", headers=h2).status_code == 404
+
+
+def test_done_creates_review_and_reminder(client, db, monkeypatch):
+    h, sid = setup_bookable(client)
+    monkeypatch.setattr(notifications, "notify_client_confirmed", lambda *a: None)
+    r = create_by_master(client, h, sid)
+    bid = r.json()["id"]
+    # клиенту без telegram_id — запрос отзыва НЕ создаётся
+    r2 = client.post(f"/me/bookings/{bid}/done", json={}, headers=h)
+    assert r2.status_code == 200
+    assert db.scalar(select(Review).where(Review.booking_id == bid)) is None
+
+    # клиенту с telegram_id — создаются Review и Reminder kind="review"
+    r3 = create_by_master(client, h, sid, time_str="11:00")
+    bid2 = r3.json()["id"]
+    booking2 = db.get(Booking, bid2)
+    cl = db.get(Client, booking2.client_id)
+    cl.telegram_id = 12345
+    db.commit()
+    r4 = client.post(f"/me/bookings/{bid2}/done", json={}, headers=h)
+    assert r4.status_code == 200
+    review = db.scalar(select(Review).where(Review.booking_id == bid2))
+    assert review is not None
+    assert review.status == "pending"
+    assert review.submitted_at is None
+    assert review.token
+    rem = db.scalar(select(Reminder).where(Reminder.booking_id == bid2, Reminder.kind == "review"))
+    assert rem is not None
+    assert rem.status == "pending"
+    # send_at = starts_at + duration (60 мин) + 2h
+    from app.core.slots import as_utc
+    assert as_utc(rem.send_at) == as_utc(booking2.starts_at) + timedelta(minutes=60 + 120)

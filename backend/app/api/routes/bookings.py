@@ -11,7 +11,7 @@ from app.api.deps import get_current_master
 from app.api.routes.public import find_or_create_client, resolve_slot
 from app.core import notifications
 from app.core.encryption import encrypt_text
-from app.core.reminders import create_reminders
+from app.core.reminders import create_reminders, create_review_request
 from app.core.slots import as_utc
 from app.db import get_db
 from app.models import Booking, Client, ClientNote, Master, Service
@@ -170,6 +170,10 @@ def done_booking(
             text_encrypted=encrypt_text(data.text),
             flags=data.flags,
         ))
+    client = db.get(Client, booking.client_id)
+    if client.telegram_id is not None:
+        service = db.get(Service, booking.service_id)
+        create_review_request(db, booking, client, service)
     db.commit()
     db.refresh(booking)
     return booking_out(db, booking)

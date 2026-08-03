@@ -8,6 +8,7 @@ import CabinetLayout from "./pages/cabinet/CabinetLayout";
 import CalendarPage from "./pages/cabinet/CalendarPage";
 import ClientDetailPage from "./pages/cabinet/ClientDetailPage";
 import ClientsPage from "./pages/cabinet/ClientsPage";
+import OverviewPage from "./pages/cabinet/OverviewPage";
 import RequestsPage from "./pages/cabinet/RequestsPage";
 import SettingsPage from "./pages/cabinet/SettingsPage";
 import PrivacyPage from "./pages/PrivacyPage";
@@ -33,7 +34,8 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/onboarding" element={<RequireAuth><OnboardingPage /></RequireAuth>} />
           <Route path="/app" element={<RequireAuth><CabinetLayout /></RequireAuth>}>
-            <Route index element={<Navigate to="calendar" replace />} />
+            <Route index element={<Navigate to="overview" replace />} />
+            <Route path="overview" element={<OverviewPage />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="requests" element={<RequestsPage />} />
             <Route path="clients" element={<ClientsPage />} />

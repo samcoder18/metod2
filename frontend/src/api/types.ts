@@ -126,3 +126,31 @@ export interface ClientDetailOut {
   history: BookingHistoryOut[];
   notes: NoteOut[];
 }
+
+export interface StatsBookingItem {
+  id: number;
+  starts_at: string;
+  client_name: string;
+  service_name: string;
+}
+
+export interface StatsOut {
+  today: {
+    count: number;
+    next_booking: StatsBookingItem | null;
+    upcoming: StatsBookingItem[];
+    free_windows: [string, string][];
+  };
+  week: { bookings_count: number; revenue_rub: number; occupancy_pct: number };
+  clients: {
+    new_30d: number;
+    repeat_share_pct: number;
+    sleeping: { id: number; name: string; last_visit: string }[];
+  };
+  pending_requests: number;
+}
+
+export interface FreeWindowsOut {
+  date: string;
+  windows: [string, string][];
+}

@@ -6,7 +6,7 @@ import type { BookingOut } from "../../api/types";
 import { toApiDate } from "../../lib/format";
 import { useAuth } from "../../auth/AuthContext";
 import {
-  CalendarIcon, InboxIcon, SettingsIcon, UsersIcon,
+  CalendarIcon, InboxIcon, OverviewIcon, SettingsIcon, UsersIcon,
 } from "../../components/ui/icons";
 
 export interface CabinetOutletContext {
@@ -14,6 +14,7 @@ export interface CabinetOutletContext {
 }
 
 const NAV = [
+  { to: "/app/overview", label: "Обзор", Icon: OverviewIcon, testid: "nav-icon-overview" },
   { to: "/app/calendar", label: "Календарь", Icon: CalendarIcon, testid: "nav-icon-calendar" },
   { to: "/app/requests", label: "Заявки", Icon: InboxIcon, testid: "nav-icon-requests" },
   { to: "/app/clients", label: "Клиенты", Icon: UsersIcon, testid: "nav-icon-clients" },

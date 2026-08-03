@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { api } from "../../api/client";
+import { api, ApiError } from "../../api/client";
 import type { ServiceOut, TimeOffOut, WorkingHoursOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { Button } from "../../components/ui/Button";
@@ -21,6 +21,9 @@ export default function SettingsPage() {
   const [schedule, setSchedule] = useState<WorkingHoursOut[] | null>(null);
   const [timeOff, setTimeOff] = useState<TimeOffOut[] | null>(null);
   const [newOffDate, setNewOffDate] = useState("");
+  const [newSvc, setNewSvc] = useState({ name: "", duration_min: "60", price_rub: "" });
+  const [editId, setEditId] = useState<number | null>(null);
+  const [editSvc, setEditSvc] = useState({ name: "", duration_min: "", price_rub: "" });
   const [tgLink, setTgLink] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
 
@@ -75,6 +78,56 @@ export default function SettingsPage() {
     }
   }
 
+  async function addService(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      const created = await api<ServiceOut>("/me/services", {
+        body: {
+          name: newSvc.name,
+          duration_min: Number(newSvc.duration_min),
+          price_rub: Number(newSvc.price_rub),
+        },
+      });
+      setServices((xs) => [...(xs ?? []), created]);
+      setNewSvc({ name: "", duration_min: "60", price_rub: "" });
+      toast("Услуга добавлена");
+    } catch {
+      toast("Не удалось добавить услугу", "error");
+    }
+  }
+
+  async function saveService(id: number) {
+    try {
+      const updated = await api<ServiceOut>(`/me/services/${id}`, {
+        method: "PATCH",
+        body: {
+          name: editSvc.name,
+          duration_min: Number(editSvc.duration_min),
+          price_rub: Number(editSvc.price_rub),
+        },
+      });
+      setServices((xs) => (xs ?? []).map((x) => (x.id === id ? updated : x)));
+      setEditId(null);
+      toast("Услуга обновлена");
+    } catch {
+      toast("Не удалось обновить услугу", "error");
+    }
+  }
+
+  async function removeService(id: number) {
+    try {
+      await api(`/me/services/${id}`, { method: "DELETE" });
+      setServices((xs) => (xs ?? []).filter((x) => x.id !== id));
+      toast("Услуга удалена");
+    } catch (err) {
+      if (err instanceof ApiError && err.detail === "service_has_bookings") {
+        toast("По услуге есть записи, удалить нельзя", "error");
+      } else {
+        toast("Не удалось удалить услугу", "error");
+      }
+    }
+  }
+
   if (loadError) {
     return <Empty text="Не удалось загрузить настройки" />;
   }
@@ -102,11 +155,50 @@ export default function SettingsPage() {
       <section className="py-4 border-b border-border">
         <h2 className="text-[11px] uppercase tracking-[0.32em] text-secondary mb-2">Услуги</h2>
         {services.map((s) => (
-          <div key={s.id} className="py-2 flex justify-between">
-            <span>{s.name}</span>
-            <span className="text-secondary">{s.duration_min} мин · {s.price_rub} ₽</span>
-          </div>
+          editId === s.id ? (
+            <form key={s.id} onSubmit={(e) => { e.preventDefault(); saveService(s.id); }}
+                  className="py-2 flex gap-2 items-end flex-wrap">
+              <Input label="Название" value={editSvc.name}
+                     onChange={(e) => setEditSvc({ ...editSvc, name: e.target.value })} />
+              <Input label="Мин" type="number" value={editSvc.duration_min}
+                     onChange={(e) => setEditSvc({ ...editSvc, duration_min: e.target.value })} />
+              <Input label="Цена ₽" type="number" value={editSvc.price_rub}
+                     onChange={(e) => setEditSvc({ ...editSvc, price_rub: e.target.value })} />
+              <Button type="submit" variant="ghost">Сохранить</Button>
+              <Button type="button" variant="ghost" onClick={() => setEditId(null)}>Отмена</Button>
+            </form>
+          ) : (
+            <div key={s.id} className="py-2 flex justify-between items-center">
+              <span>{s.name}</span>
+              <span className="text-secondary flex items-center gap-3">
+                {s.duration_min} мин · {s.price_rub} ₽
+                <button className="text-accent text-sm" onClick={() => {
+                  setEditId(s.id);
+                  setEditSvc({ name: s.name, duration_min: String(s.duration_min), price_rub: String(s.price_rub) });
+                }}>
+                  Изменить
+                </button>
+                <button aria-label={`Удалить услугу ${s.name}`} className="text-terra"
+                        onClick={() => removeService(s.id)}>
+                  ✕
+                </button>
+              </span>
+            </div>
+          )
         ))}
+        {editId === null && (
+          <form onSubmit={addService} className="flex gap-2 mt-2 items-end flex-wrap">
+            <Input label="Название" value={newSvc.name}
+                   onChange={(e) => setNewSvc({ ...newSvc, name: e.target.value })} />
+            <Input label="Мин" type="number" value={newSvc.duration_min}
+                   onChange={(e) => setNewSvc({ ...newSvc, duration_min: e.target.value })} />
+            <Input label="Цена ₽" type="number" value={newSvc.price_rub}
+                   onChange={(e) => setNewSvc({ ...newSvc, price_rub: e.target.value })} />
+            <Button type="submit" variant="ghost" disabled={!newSvc.name || !newSvc.price_rub}>
+              Добавить
+            </Button>
+          </form>
+        )}
       </section>
 
       <section className="py-4 border-b border-border">

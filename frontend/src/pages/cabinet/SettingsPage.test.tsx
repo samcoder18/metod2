@@ -1,6 +1,6 @@
 import { apiMock, mockApi, renderWithRouter } from "../../test/utils";
 import { ApiError } from "../../api/client";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import App from "../../App";
@@ -84,6 +84,64 @@ test("уведомления: бот не подключён → ссылка t.
   renderWithRouter(<App />, ["/app/settings"]);
   const link = await screen.findByRole("link", { name: /Подключить бота/i });
   expect(link).toHaveAttribute("href", "https://t.me/booking_platform_dev_bot?start=m_tok");
+});
+
+test("добавляет услугу", async () => {
+  setupApi();
+  mockApi({
+    "GET /me/services": [],
+    "GET /me/schedule": [],
+    "GET /me/time-off": [],
+    "GET /me/bookings": [],
+    "GET /me/telegram-link": { url: "https://t.me/bot" },
+    "GET /me": MASTER,
+    "POST /me/services": { id: 5, name: "Новая", duration_min: 60, price_rub: 2500 },
+  });
+  renderWithRouter(<App />, ["/app/settings"]);
+  await userEvent.type(await screen.findByLabelText("Название"), "Новая");
+  await userEvent.type(screen.getByLabelText("Цена ₽"), "2500");
+  const svcSection = screen.getByRole("heading", { name: "Услуги" }).closest("section")!;
+  await userEvent.click(within(svcSection).getByRole("button", { name: "Добавить" }));
+  expect(await screen.findByText("Новая")).toBeInTheDocument();
+  expect(screen.getByText(/60 мин · 2500 ₽/)).toBeInTheDocument();
+});
+
+test("редактирует цену услуги", async () => {
+  setupApi();
+  mockApi({
+    "GET /me/services": [{ id: 1, name: "Классический", duration_min: 60, price_rub: 3000 }],
+    "GET /me/schedule": [],
+    "GET /me/time-off": [],
+    "GET /me/bookings": [],
+    "GET /me": MASTER,
+    "PATCH /me/services": { id: 1, name: "Классический", duration_min: 60, price_rub: 3500 },
+  });
+  renderWithRouter(<App />, ["/app/settings"]);
+  await userEvent.click(await screen.findByRole("button", { name: "Изменить" }));
+  const price = screen.getByLabelText("Цена ₽");
+  await userEvent.clear(price);
+  await userEvent.type(price, "3500");
+  await userEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+  expect(await screen.findByText(/60 мин · 3500 ₽/)).toBeInTheDocument();
+});
+
+test("при удалении услуги с записями показывает ошибку", async () => {
+  setupApi();
+  mockApi({
+    "GET /me/services": [{ id: 1, name: "Классический", duration_min: 60, price_rub: 3000 }],
+    "GET /me/schedule": [],
+    "GET /me/time-off": [],
+    "GET /me/bookings": [],
+    "GET /me": MASTER,
+    "DELETE /me/services": new ApiError(409, "service_has_bookings"),
+  });
+  renderWithRouter(<App />, ["/app/settings"]);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Удалить услугу Классический" }),
+  );
+  expect(
+    await screen.findByText("По услуге есть записи, удалить нельзя"),
+  ).toBeInTheDocument();
 });
 
 test("выход из аккаунта чистит токены и ведёт на /login", async () => {

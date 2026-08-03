@@ -170,7 +170,7 @@ export default function PublicMasterPage() {
             />
           )}
           {step === "success" && created && (
-            <SuccessStep booking={created} date={date} time={time!} tz={master.timezone} />
+            <SuccessStep booking={created} tz={master.timezone} />
           )}
         </motion.div>
       </AnimatePresence>

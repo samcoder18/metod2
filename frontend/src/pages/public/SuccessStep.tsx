@@ -8,13 +8,9 @@ const BOT = import.meta.env.VITE_TELEGRAM_BOT_USERNAME ?? "booking_platform_dev_
 
 export function SuccessStep({
   booking,
-  date,
-  time,
   tz,
 }: {
   booking: BookingCreatedOut;
-  date: Date;
-  time: string;
   tz: string;
 }) {
   const when = fmtDateTime(booking.starts_at, tz);
@@ -23,21 +19,23 @@ export function SuccessStep({
   const durationMin = 60;
 
   function downloadIcs() {
-    const [hh, mm] = time.split(":").map(Number);
-    const start = new Date(date);
-    start.setHours(hh, mm, 0, 0);
+    const start = new Date(booking.starts_at);
     const end = new Date(start.getTime() + durationMin * 60_000);
-    const fmt = (d: Date) =>
-      `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}T${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}00`;
+    const fmtUtc = (d: Date) =>
+      `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}T${String(d.getUTCHours()).padStart(2, "0")}${String(d.getUTCMinutes()).padStart(2, "0")}${String(d.getUTCSeconds()).padStart(2, "0")}Z`;
+    // RFC 5545: экранируем \, ; , и переводы строк в текстовых полях.
+    const esc = (s: string) =>
+      s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
     const ics = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
       "PRODID:-//booking-platform//RU",
       "BEGIN:VEVENT",
       `UID:${booking.manage_token}@booking-platform`,
-      `DTSTART:${fmt(start)}`,
-      `DTEND:${fmt(end)}`,
-      `SUMMARY:${booking.service_name}`,
+      `DTSTAMP:${fmtUtc(new Date())}`,
+      `DTSTART:${fmtUtc(start)}`,
+      `DTEND:${fmtUtc(end)}`,
+      `SUMMARY:${esc(booking.service_name)}`,
       "END:VEVENT",
       "END:VCALENDAR",
     ].join("\r\n");

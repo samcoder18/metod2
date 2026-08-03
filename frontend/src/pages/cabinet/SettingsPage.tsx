@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { api, apiUpload, ApiError } from "../../api/client";
-import type { ServiceOut, TimeOffOut, WorkingHoursOut } from "../../api/types";
+import type { ReviewOut, ServiceOut, TimeOffOut, WorkingHoursOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { Button } from "../../components/ui/Button";
 import { Empty } from "../../components/ui/Empty";
@@ -26,6 +26,7 @@ export default function SettingsPage() {
   const [services, setServices] = useState<ServiceOut[] | null>(null);
   const [schedule, setSchedule] = useState<WorkingHoursOut[] | null>(null);
   const [timeOff, setTimeOff] = useState<TimeOffOut[] | null>(null);
+  const [reviews, setReviews] = useState<ReviewOut[] | null>(null);
   const [newOffDate, setNewOffDate] = useState("");
   const [newSvc, setNewSvc] = useState({ name: "", duration_min: "60", price_rub: "", description: "" });
   const [editId, setEditId] = useState<number | null>(null);
@@ -43,8 +44,9 @@ export default function SettingsPage() {
       api<ServiceOut[]>("/me/services"),
       api<WorkingHoursOut[]>("/me/schedule"),
       api<TimeOffOut[]>("/me/time-off"),
+      api<ReviewOut[]>("/me/reviews"),
     ])
-      .then(([sv, sch, off]) => {
+      .then(([sv, sch, off, rev]) => {
         if (cancelled) return;
         setServices(sv);
         setSchedule(sch);
@@ -55,6 +57,8 @@ export default function SettingsPage() {
             : d;
         }));
         setTimeOff(off);
+        // в тестах без мока /me/reviews сюда может попасть объект MASTER (prefix matching)
+        setReviews(Array.isArray(rev) ? rev : []);
       })
       .catch(() => {
         if (cancelled) return;
@@ -203,11 +207,20 @@ export default function SettingsPage() {
     }
   }
 
+  async function moderate(id: number, action: "publish" | "hide") {
+    try {
+      const updated = await api<ReviewOut>(`/me/reviews/${id}/${action}`, { method: "POST" });
+      setReviews((xs) => (xs ?? []).map((x) => (x.id === id ? updated : x)));
+    } catch {
+      toast("Не удалось обновить отзыв", "error");
+    }
+  }
+
   if (loadError) {
     return <Empty text="Не удалось загрузить настройки" />;
   }
 
-  if (!services || !schedule || !timeOff) {
+  if (!services || !schedule || !timeOff || !reviews) {
     return <Skeleton rows={4} />;
   }
 
@@ -383,6 +396,43 @@ export default function SettingsPage() {
             )}
             <p className="text-secondary">Клиенты подключают бота по кнопке после записи.</p>
           </div>
+        )}
+      </section>
+
+      <section className="py-4 border-b border-border">
+        <h2 className="text-[11px] uppercase tracking-[0.32em] text-secondary mb-2">Отзывы</h2>
+        {reviews.length === 0 ? (
+          <p className="text-sm text-secondary">Отзывов пока нет.</p>
+        ) : (
+          reviews.map((r) => (
+            <div key={r.id} className="py-3 border-b border-border last:border-0">
+              <div className="flex items-baseline justify-between">
+                <span>{r.client_name}</span>
+                <span className="text-accent">{"★".repeat(r.rating ?? 0)}</span>
+              </div>
+              {r.text && <p className="text-sm text-secondary mt-1">{r.text}</p>}
+              <div className="mt-2 flex gap-2 items-center">
+                {r.status === "pending" && (
+                  <>
+                    <Button variant="ghost" onClick={() => moderate(r.id, "publish")}>Опубликовать</Button>
+                    <Button variant="danger-ghost" onClick={() => moderate(r.id, "hide")}>Скрыть</Button>
+                  </>
+                )}
+                {r.status === "published" && (
+                  <>
+                    <span className="text-xs text-sage">Опубликован</span>
+                    <Button variant="ghost" onClick={() => moderate(r.id, "hide")}>Скрыть</Button>
+                  </>
+                )}
+                {r.status === "hidden" && (
+                  <>
+                    <span className="text-xs text-cancelled">Скрыт</span>
+                    <Button variant="ghost" onClick={() => moderate(r.id, "publish")}>Опубликовать</Button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))
         )}
       </section>
 

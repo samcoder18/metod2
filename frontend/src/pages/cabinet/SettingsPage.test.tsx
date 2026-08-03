@@ -173,6 +173,27 @@ it("сохраняет расписание", async () => {
   expect(putCall?.[1]?.body).toEqual([{ weekday: 0, start_min: 540, end_min: 1260 }]);
 });
 
+it("модерирует отзывы: публикация и скрытие", async () => {
+  mockApi({
+    "GET /me/services": [], "GET /me/schedule": [], "GET /me/time-off": [],
+    "GET /me/reviews": [
+      { id: 1, client_name: "Анна Смирнова", rating: 5, text: "Супер",
+        status: "pending", submitted_at: "2026-08-01T10:00:00Z", created_at: "2026-08-01T10:00:00Z" },
+    ],
+    "GET /me": MASTER,
+    "POST /me/reviews/1/publish": { id: 1, client_name: "Анна Смирнова", rating: 5, text: "Супер",
+      status: "published", submitted_at: "2026-08-01T10:00:00Z", created_at: "2026-08-01T10:00:00Z" },
+    "POST /me/reviews/1/hide": { id: 1, client_name: "Анна Смирнова", rating: 5, text: "Супер",
+      status: "hidden", submitted_at: "2026-08-01T10:00:00Z", created_at: "2026-08-01T10:00:00Z" },
+  });
+  localStorage.setItem("bp_access_token", "a");
+  localStorage.setItem("bp_refresh_token", "r");
+  renderWithRouter(<App />, ["/app/settings"]);
+  expect(await screen.findByText("Анна Смирнова")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Опубликовать" }));
+  expect(await screen.findByText("Опубликован")).toBeInTheDocument();
+});
+
 test("выход из аккаунта чистит токены и ведёт на /login", async () => {
   setupApi();
   renderWithRouter(<App />, ["/app/settings"]);

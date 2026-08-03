@@ -49,9 +49,13 @@ def test_full_flow(db):
     master.telegram_id = 111
     db.commit()
 
-    # клиент: самозапись (03.08.2026 — понедельник)
+    # клиент: самозапись (будущий понедельник, минимум через 2 дня — чтобы
+    # создались оба напоминания: 24h и 2h)
+    day = datetime.now(timezone.utc).date() + timedelta(days=2)
+    while day.weekday() != 0:
+        day += timedelta(days=1)
     r = api.post("/public/anna/bookings", json={
-        "service_id": sid, "date": "2026-08-03", "time": "10:00",
+        "service_id": sid, "date": day.isoformat(), "time": "10:00",
         "name": "Анна", "phone": "+79001111111", "consent_pdn": True,
     })
     assert r.status_code == 201

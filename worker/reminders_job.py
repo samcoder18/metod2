@@ -11,9 +11,10 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
+from app.config import settings
 from app.core import notifications
 from app.core.telegram import TelegramError
-from app.models import Booking, Client, Master, Reminder, Service
+from app.models import Booking, Client, Master, Reminder, Review, Service
 
 MAX_ATTEMPTS = 3
 
@@ -32,6 +33,28 @@ def send_due_reminders(session_factory: sessionmaker, tg: httpx.Client,
         for rem in due:
             processed += 1
             booking = db.get(Booking, rem.booking_id)
+            if rem.kind == "review":
+                # запрос отзыва: визит уже done, обычная проверка статуса не подходит
+                review = db.scalar(select(Review).where(Review.booking_id == rem.booking_id))
+                if booking is None:
+                    rem.status = "skipped"
+                    continue
+                client = db.get(Client, booking.client_id)
+                master = db.get(Master, booking.master_id)
+                if review is None or review.submitted_at is not None or client.telegram_id is None:
+                    rem.status = "skipped"
+                    continue
+                url = f"{settings.public_base_url}/{master.slug}/review/{review.token}"
+                try:
+                    notifications.send_review_request(tg, master, client, url)
+                    rem.status = "sent"
+                except (TelegramError, httpx.HTTPError) as exc:
+                    # тот же механизм повторов, что у обычных напоминаний
+                    rem.attempts += 1
+                    rem.last_error = str(exc)[:500]
+                    if rem.attempts >= MAX_ATTEMPTS:
+                        rem.status = "failed"
+                continue
             if booking is None or booking.status != "confirmed":
                 rem.status = "skipped"
                 continue

@@ -8,8 +8,6 @@ from app.core.security import create_token
 from app.models import Booking, Client, Master, Reminder, Service
 from bot import handle_update
 
-NOW = datetime(2026, 8, 1, 12, 0, tzinfo=timezone.utc)
-
 
 def make_mock(captured):
     def handler(request: httpx.Request) -> httpx.Response:
@@ -33,7 +31,7 @@ def seed(db, master_tg=111, client_tg=222, status="pending"):
     db.commit()
     booking = Booking(
         master_id=master.id, client_id=client.id, service_id=svc.id,
-        starts_at=NOW + timedelta(hours=30), status=status,
+        starts_at=datetime.now(timezone.utc) + timedelta(hours=30), status=status,
         manage_token="tok-1",
     )
     db.add(booking)

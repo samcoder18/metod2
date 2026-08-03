@@ -1,12 +1,15 @@
 import { Link } from "react-router-dom";
 
 import type { BookingCreatedOut } from "../../api/types";
+import { Button } from "../../components/ui/Button";
 import { fmtDateTime } from "../../lib/format";
 
 const BOT = import.meta.env.VITE_TELEGRAM_BOT_USERNAME ?? "booking_platform_dev_bot";
 
 export function SuccessStep({
   booking,
+  date,
+  time,
   tz,
 }: {
   booking: BookingCreatedOut;
@@ -15,6 +18,37 @@ export function SuccessStep({
   tz: string;
 }) {
   const when = fmtDateTime(booking.starts_at, tz);
+
+  // Длительности услуги в BookingCreatedOut нет — считаем конец = start + 60 мин.
+  const durationMin = 60;
+
+  function downloadIcs() {
+    const [hh, mm] = time.split(":").map(Number);
+    const start = new Date(date);
+    start.setHours(hh, mm, 0, 0);
+    const end = new Date(start.getTime() + durationMin * 60_000);
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}T${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}00`;
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//booking-platform//RU",
+      "BEGIN:VEVENT",
+      `UID:${booking.manage_token}@booking-platform`,
+      `DTSTART:${fmt(start)}`,
+      `DTEND:${fmt(end)}`,
+      `SUMMARY:${booking.service_name}`,
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    const blob = new Blob([ics], { type: "text/calendar" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "zapis.ics";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
   return (
     <div className="py-8">
       <p className="font-cormorant italic text-4xl mb-4">Ждём вас</p>
@@ -37,6 +71,9 @@ export function SuccessStep({
         Получать напоминания в Telegram
       </a>
       <p className="text-[13px] text-secondary mt-2">Напомним за сутки и за 2 часа.</p>
+      <div className="mt-4">
+        <Button variant="ghost" onClick={downloadIcs}>Добавить в календарь</Button>
+      </div>
       <div className="mt-12">
         <Link to={`/booking/${booking.manage_token}`} className="text-terra text-sm">
           Отменить запись

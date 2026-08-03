@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { api, ApiError } from "../../api/client";
+import { api, apiUpload, ApiError } from "../../api/client";
 import type { ServiceOut, TimeOffOut, WorkingHoursOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { Button } from "../../components/ui/Button";
 import { Empty } from "../../components/ui/Empty";
 import { Input } from "../../components/ui/Input";
 import { Skeleton } from "../../components/ui/Skeleton";
+import { Textarea } from "../../components/ui/Textarea";
 import { useToast } from "../../components/ui/Toast";
 import { minutesToHHMM } from "../../lib/format";
 
@@ -19,16 +20,17 @@ function hhmmToMinutes(s: string): number {
 }
 
 export default function SettingsPage() {
-  const { profile, logout } = useAuth();
+  const { profile, logout, reload } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [services, setServices] = useState<ServiceOut[] | null>(null);
   const [schedule, setSchedule] = useState<WorkingHoursOut[] | null>(null);
   const [timeOff, setTimeOff] = useState<TimeOffOut[] | null>(null);
   const [newOffDate, setNewOffDate] = useState("");
-  const [newSvc, setNewSvc] = useState({ name: "", duration_min: "60", price_rub: "" });
+  const [newSvc, setNewSvc] = useState({ name: "", duration_min: "60", price_rub: "", description: "" });
   const [editId, setEditId] = useState<number | null>(null);
-  const [editSvc, setEditSvc] = useState({ name: "", duration_min: "", price_rub: "" });
+  const [editSvc, setEditSvc] = useState({ name: "", duration_min: "", price_rub: "", description: "" });
+  const [profileForm, setProfileForm] = useState({ bio: "", city: "", experience_years: "" });
   const [tgLink, setTgLink] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [days, setDays] = useState(
@@ -67,7 +69,46 @@ export default function SettingsPage() {
     return () => { cancelled = true; };
   }, [profile?.telegram_connected, toast]);
 
+  useEffect(() => {
+    setProfileForm({
+      bio: profile?.bio ?? "",
+      city: profile?.city ?? "",
+      experience_years: profile?.experience_years?.toString() ?? "",
+    });
+  }, [profile]);
+
   const publicUrl = `${window.location.origin}/${profile?.slug}`;
+
+  async function saveProfile() {
+    try {
+      await api("/me/profile", {
+        method: "PATCH",
+        body: {
+          bio: profileForm.bio || null,
+          city: profileForm.city || null,
+          experience_years: profileForm.experience_years ? Number(profileForm.experience_years) : null,
+        },
+      });
+      await reload();
+      toast("Профиль сохранён");
+    } catch {
+      toast("Не удалось сохранить профиль", "error");
+    }
+  }
+
+  async function uploadPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      await apiUpload("/me/profile/photo", file);
+      await reload();
+      toast("Фото загружено");
+    } catch (err) {
+      const msg = err instanceof ApiError && err.detail === "image_too_large"
+        ? "Фото больше 5 МБ" : "Не удалось загрузить фото";
+      toast(msg, "error");
+    }
+  }
 
   async function saveSchedule() {
     const body = days
@@ -118,10 +159,11 @@ export default function SettingsPage() {
           name: newSvc.name,
           duration_min: Number(newSvc.duration_min),
           price_rub: Number(newSvc.price_rub),
+          description: newSvc.description,
         },
       });
       setServices((xs) => [...(xs ?? []), created]);
-      setNewSvc({ name: "", duration_min: "60", price_rub: "" });
+      setNewSvc({ name: "", duration_min: "60", price_rub: "", description: "" });
       toast("Услуга добавлена");
     } catch {
       toast("Не удалось добавить услугу", "error");
@@ -136,6 +178,7 @@ export default function SettingsPage() {
           name: editSvc.name,
           duration_min: Number(editSvc.duration_min),
           price_rub: Number(editSvc.price_rub),
+          description: editSvc.description,
         },
       });
       setServices((xs) => (xs ?? []).map((x) => (x.id === id ? updated : x)));
@@ -185,6 +228,32 @@ export default function SettingsPage() {
       </section>
 
       <section className="py-4 border-b border-border">
+        <h2 className="text-[11px] uppercase tracking-[0.32em] text-secondary mb-2">Профиль</h2>
+        <div className="flex items-center gap-4 mb-3">
+          {profile?.photo_url ? (
+            <img src={profile.photo_url} alt="Фото мастера"
+                 className="w-16 h-16 rounded-full object-cover" />
+          ) : (
+            <div className="w-16 h-16 rounded-full bg-raised" />
+          )}
+          <label className="text-accent text-sm cursor-pointer">
+            {profile?.photo_url ? "Заменить фото" : "Загрузить фото"}
+            <input type="file" aria-label="Фото" accept="image/jpeg,image/png,image/webp"
+                   className="hidden" onChange={uploadPhoto} />
+          </label>
+        </div>
+        <div className="space-y-3">
+          <Textarea label="О себе" value={profileForm.bio}
+                    onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })} />
+          <Input label="Город" value={profileForm.city}
+                 onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })} />
+          <Input label="Стаж, лет" type="number" value={profileForm.experience_years}
+                 onChange={(e) => setProfileForm({ ...profileForm, experience_years: e.target.value })} />
+          <Button variant="ghost" onClick={saveProfile}>Сохранить профиль</Button>
+        </div>
+      </section>
+
+      <section className="py-4 border-b border-border">
         <h2 className="text-[11px] uppercase tracking-[0.32em] text-secondary mb-2">Услуги</h2>
         {services.map((s) => (
           editId === s.id ? (
@@ -196,6 +265,8 @@ export default function SettingsPage() {
                      onChange={(e) => setEditSvc({ ...editSvc, duration_min: e.target.value })} />
               <Input label="Цена ₽" type="number" value={editSvc.price_rub}
                      onChange={(e) => setEditSvc({ ...editSvc, price_rub: e.target.value })} />
+              <Input label="Описание" value={editSvc.description}
+                     onChange={(e) => setEditSvc({ ...editSvc, description: e.target.value })} />
               <Button type="submit" variant="ghost">Сохранить</Button>
               <Button type="button" variant="ghost" onClick={() => setEditId(null)}>Отмена</Button>
             </form>
@@ -206,7 +277,7 @@ export default function SettingsPage() {
                 {s.duration_min} мин · {s.price_rub} ₽
                 <button className="text-accent text-sm" onClick={() => {
                   setEditId(s.id);
-                  setEditSvc({ name: s.name, duration_min: String(s.duration_min), price_rub: String(s.price_rub) });
+                  setEditSvc({ name: s.name, duration_min: String(s.duration_min), price_rub: String(s.price_rub), description: s.description ?? "" });
                 }}>
                   Изменить
                 </button>
@@ -226,6 +297,8 @@ export default function SettingsPage() {
                    onChange={(e) => setNewSvc({ ...newSvc, duration_min: e.target.value })} />
             <Input label="Цена ₽" type="number" value={newSvc.price_rub}
                    onChange={(e) => setNewSvc({ ...newSvc, price_rub: e.target.value })} />
+            <Input label="Описание" value={newSvc.description}
+                   onChange={(e) => setNewSvc({ ...newSvc, description: e.target.value })} />
             <Button type="submit" variant="ghost" disabled={!newSvc.name || !newSvc.price_rub}>
               Добавить
             </Button>

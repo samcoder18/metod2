@@ -13,6 +13,10 @@ export interface ProfileOut {
   default_duration_min: number;
   buffer_min: number;
   telegram_connected: boolean;
+  photo_url: string | null;
+  bio: string | null;
+  city: string | null;
+  experience_years: number | null;
 }
 
 export interface ServiceOut {
@@ -20,6 +24,7 @@ export interface ServiceOut {
   name: string;
   duration_min: number;
   price_rub: number;
+  description: string | null;
 }
 
 export interface WorkingHoursOut {
@@ -40,6 +45,7 @@ export interface PublicServiceOut {
   name: string;
   duration_min: number;
   price_rub: number;
+  description: string | null;
 }
 
 export interface PublicMasterOut {
@@ -47,7 +53,30 @@ export interface PublicMasterOut {
   slug: string;
   timezone: string;
   buffer_min: number;
+  photo_url: string | null;
+  bio: string | null;
+  city: string | null;
+  experience_years: number | null;
+  rating_avg: number | null;
+  reviews_count: number;
   services: PublicServiceOut[];
+}
+
+export interface PublicReviewOut {
+  name: string;
+  rating: number;
+  text: string | null;
+  created_at: string;
+}
+
+export interface ReviewOut {
+  id: number;
+  client_name: string;
+  rating: number | null;
+  text: string | null;
+  status: "pending" | "published" | "hidden";
+  submitted_at: string | null;
+  created_at: string;
 }
 
 export interface SlotsOut {

@@ -9,6 +9,7 @@ const MASTER = {
   id: 1, email: "m@example.com", practice_name: "Студия", slug: "anna",
   timezone: "Europe/Moscow", default_duration_min: 60, buffer_min: 10,
   telegram_connected: false,
+  photo_url: null, bio: null, city: null, experience_years: null,
 };
 
 const SERVICES = [{ id: 1, name: "Массаж", duration_min: 60, price_rub: 3000 }];
@@ -178,4 +179,21 @@ test("выход из аккаунта чистит токены и ведёт �
   await userEvent.click(await screen.findByRole("button", { name: "Выйти" }));
   expect(localStorage.getItem("bp_access_token")).toBeNull();
   expect(await screen.findByLabelText("Email")).toBeInTheDocument();
+});
+
+it("сохраняет профиль мастера", async () => {
+  mockApi({
+    "GET /me/services": [], "GET /me/schedule": [], "GET /me/time-off": [],
+    "GET /me": MASTER,
+    "PATCH /me/profile": { ...MASTER, bio: "О себе", city: "Москва", experience_years: 7 },
+  });
+  localStorage.setItem("bp_access_token", "a");
+  localStorage.setItem("bp_refresh_token", "r");
+  renderWithRouter(<App />, ["/app/settings"]);
+  expect(await screen.findByLabelText("Фото")).toBeInTheDocument();
+  await userEvent.type(await screen.findByLabelText("О себе"), "О себе");
+  await userEvent.type(screen.getByLabelText("Город"), "Москва");
+  await userEvent.type(screen.getByLabelText("Стаж, лет"), "7");
+  await userEvent.click(screen.getByRole("button", { name: "Сохранить профиль" }));
+  expect(await screen.findByText("Профиль сохранён")).toBeInTheDocument();
 });

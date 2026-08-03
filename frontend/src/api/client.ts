@@ -80,3 +80,18 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   if (!r.ok) throw new ApiError(r.status, normalizeDetail(data, `HTTP ${r.status}`));
   return data as T;
 }
+
+export async function apiUpload<T>(path: string, file: File): Promise<T> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${getAccessToken()}` },
+    body: form,
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, normalizeDetail(data, "upload_failed"));
+  }
+  return res.json() as Promise<T>;
+}

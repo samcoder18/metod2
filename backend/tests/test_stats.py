@@ -58,24 +58,34 @@ def test_stats_today_and_week(client, db):
     cl = Client(master_id=master.id, name="Анна", phone="+7999", consents=[])
     db.add(cl)
     db.commit()
-    # две записи сегодня (будущие), одна на этой неделе, одна cancelled
-    today = now.astimezone(TZ).date()
-    soon = datetime.combine(today, datetime.min.time(), tzinfo=TZ) + timedelta(hours=15)
-    if soon.astimezone(timezone.utc) < now:
-        soon += timedelta(hours=2)
-    _add_booking(db, master, cl, service, soon)
-    _add_booking(db, master, cl, service, soon + timedelta(hours=2))
-    _add_booking(db, master, cl, service, soon + timedelta(days=1))
-    _add_booking(db, master, cl, service, soon + timedelta(days=1, hours=2), status="cancelled")
+    # записи строго в будущем относительно now — без привязки к времени суток
+    first = now + timedelta(hours=1)
+    second = now + timedelta(hours=2)
+    third = first + timedelta(days=1)
+    _add_booking(db, master, cl, service, first)
+    _add_booking(db, master, cl, service, second)
+    _add_booking(db, master, cl, service, third)
+    _add_booking(db, master, cl, service, third + timedelta(hours=2), status="cancelled")
     r = client.get("/me/stats", headers=h)
     data = r.json()
-    assert data["today"]["count"] == 2
-    assert data["today"]["next_booking"]["client_name"] == "Анна"
-    assert len(data["today"]["upcoming"]) == 2
-    assert data["week"]["bookings_count"] == 3  # cancelled не считается
-    assert data["week"]["revenue_rub"] == 9000
-    # 3 записи × 60 мин / (7 дней × 12 ч × 60 мин) = 3/84 → 4%
-    assert data["week"]["occupancy_pct"] == 4
+    # ожидания вычисляем из фактических дат: край полуночи и граница недели
+    today = now.astimezone(TZ).date()
+    monday = today - timedelta(days=today.weekday())
+    week_start = datetime.combine(monday, datetime.min.time(), tzinfo=TZ).astimezone(timezone.utc)
+    week_end = week_start + timedelta(days=7)
+    expected_today = sum(1 for b in (first, second) if b.astimezone(TZ).date() == today)
+    assert data["today"]["count"] == expected_today
+    assert len(data["today"]["upcoming"]) == expected_today
+    if expected_today:
+        assert data["today"]["next_booking"]["client_name"] == "Анна"
+    else:
+        # обе записи ушли за полночь (край 23:xx) — сегодня записей нет
+        assert data["today"]["next_booking"] is None
+    in_week = [b for b in (first, second, third) if week_start <= b < week_end]
+    assert data["week"]["bookings_count"] == len(in_week)  # cancelled не считается
+    assert data["week"]["revenue_rub"] == 3000 * len(in_week)
+    # N записей × 60 мин / (7 дней × 12 ч × 60 мин)
+    assert data["week"]["occupancy_pct"] == round(100 * len(in_week) * 60 / (7 * 12 * 60))
 
 
 def test_stats_clients(client, db):
